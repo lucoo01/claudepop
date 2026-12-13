@@ -1,0 +1,217 @@
+//! Window composition.
+//!
+//! Two windows, both created at runtime (tauri.conf.json declares none):
+//!
+//!   * `panel`  — a single continuous strip in a screen corner. Cards are
+//!                stacked with **zero gap**, so the window rectangle is exactly
+//!                the painted area and there are no transparent dead zones to
+//!                swallow clicks. This is why no `ignore_cursor_events` and no
+//!                global mouse hook are needed.
+//!   * `alert`  — one centred card for events that block Claude.
+//!
+//! Both are no-activate: they never take focus from the editor.
+
+use std::sync::Mutex;
+
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
+};
+
+/// Logical size of one card, in CSS pixels. The webview renders at this size;
+/// the window is grown to fit the stack.
+pub const CARD_WIDTH: f64 = 360.0;
+pub const CARD_HEIGHT: f64 = 96.0;
+/// Overflow row ("+N 更多") height.
+pub const OVERFLOW_HEIGHT: f64 = 36.0;
+/// Gap from the screen edge.
+pub const EDGE_MARGIN: f64 = 24.0;
+
+/// Which stack a notice belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Surface {
+    Panel,
+    Alert,
+}
+
+/// Tauri state: what each surface is currently showing.
+pub struct Surfaces {
+    pub panel_count: Mutex<usize>,
+    /// dedupe key → id of the card currently representing it, per surface.
+    pub keys: Mutex<std::collections::HashMap<String, String>>,
+    /// Cards emitted before the webview registered its listener. Emitting into
+    /// a webview that has not run its first script yet silently drops the
+    /// event, so the first notice after a (re)create would vanish.
+    pub backlog: Mutex<Vec<(String, String)>>, // (surface label, JSON payload)
+}
+
+impl Default for Surfaces {
+    fn default() -> Self {
+        Self {
+            panel_count: Mutex::new(0),
+            keys: Mutex::new(std::collections::HashMap::new()),
+            backlog: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+fn base_builder<'a>(
+    app: &'a AppHandle,
+    label: &'a str,
+    url: &str,
+) -> tauri::Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>> {
+    let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
+        .title("Claudepop")
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(false)
+        // Never take focus: click-to-focus is opt-in per action button.
+        .focusable(false)
+        .inner_size(CARD_WIDTH, CARD_HEIGHT);
+
+    // WS_EX_NOREDIRECTIONBITMAP removes the pre-WebView2 white flash that a
+    // transparent window otherwise shows for a frame.
+    #[cfg(windows)]
+    {
+        b = b.no_redirection_bitmap(true);
+    }
+
+    Ok(b)
+}
+
+fn ensure_panel(app: &AppHandle) -> tauri::Result<()> {
+    if app.get_webview_window("panel").is_some() {
+        return Ok(());
+    }
+    let win = base_builder(app, "panel", "index.html?view=panel")?.build()?;
+    win.set_ignore_cursor_events(false)?;
+    apply_no_activate(&win);
+    // The window is created visible(false); it is shown once the frontend says
+    // it is ready, so the first emitted card is never lost.
+    Ok(())
+}
+
+fn ensure_alert(app: &AppHandle) -> tauri::Result<()> {
+    if app.get_webview_window("alert").is_some() {
+        return Ok(());
+    }
+    let win = base_builder(app, "alert", "index.html?view=alert")?.build()?;
+    win.set_ignore_cursor_events(false)?;
+    apply_no_activate(&win);
+    Ok(())
+}
+
+/// Belt and braces on top of `focusable(false)`: set the extended styles
+/// directly so the surface cannot take focus or show up in Alt+Tab.
+fn apply_no_activate(win: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        if let Ok(handle) = win.hwnd() {
+            crate::win_style::make_no_activate(handle.0 as *mut std::ffi::c_void);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = win;
+    }
+}
+
+/// Grow or shrink the panel to hold `visible` cards, keeping its bottom edge
+/// anchored so the stack grows upward.
+pub fn layout_panel(app: &AppHandle, visible: usize, overflow: bool) -> tauri::Result<()> {
+    let Some(win) = app.get_webview_window("panel") else {
+        return Ok(());
+    };
+    let rows = visible.max(1) as f64;
+    let height = rows * CARD_HEIGHT + if overflow { OVERFLOW_HEIGHT } else { 0.0 };
+    let scale = win.scale_factor().unwrap_or(1.0);
+
+    let width_px = (CARD_WIDTH * scale).round() as u32;
+    let height_px = (height * scale).round() as u32;
+    win.set_size(PhysicalSize::new(width_px, height_px))?;
+
+    if let Some(monitor) = win.current_monitor().ok().flatten() {
+        let screen = monitor.size();
+        let origin = monitor.position();
+        let margin = (EDGE_MARGIN * scale).round() as i32;
+        let x = origin.x + screen.width as i32 - width_px as i32 - margin;
+        let y = origin.y + screen.height as i32 - height_px as i32 - margin;
+        win.set_position(PhysicalPosition::new(x, y))?;
+    }
+    Ok(())
+}
+
+/// Centre the alert card on its monitor.
+pub fn layout_alert(app: &AppHandle) -> tauri::Result<()> {
+    let Some(win) = app.get_webview_window("alert") else {
+        return Ok(());
+    };
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let width_px = (CARD_WIDTH * scale).round() as u32;
+    let height_px = (CARD_HEIGHT * 1.6 * scale).round() as u32;
+    win.set_size(PhysicalSize::new(width_px, height_px))?;
+
+    if let Some(monitor) = win.current_monitor().ok().flatten() {
+        let screen = monitor.size();
+        let origin = monitor.position();
+        let x = origin.x + (screen.width as i32 - width_px as i32) / 2;
+        let y = origin.y + (screen.height as i32 - height_px as i32) / 2;
+        win.set_position(PhysicalPosition::new(x, y))?;
+    }
+    Ok(())
+}
+
+/// Show a surface without activating it.
+///
+/// If the webview for this surface does not exist yet, it is created and left
+/// hidden: `reveal` returns `Ok`, but the caller's payload must be queued and
+/// emitted from `frontend_ready` instead. `show_now` reports which happened.
+pub fn reveal(app: &AppHandle, surface: Surface) -> tauri::Result<bool> {
+    let label = match surface {
+        Surface::Panel => "panel",
+        Surface::Alert => "alert",
+    };
+    let existed = app.get_webview_window(label).is_some();
+    match surface {
+        Surface::Panel => ensure_panel(app)?,
+        Surface::Alert => ensure_alert(app)?,
+    }
+    if existed {
+        if let Some(w) = app.get_webview_window(label) {
+            w.show()?;
+        }
+    }
+    Ok(existed)
+}
+
+/// The settings window is a normal, focusable window — it is only opened by an
+/// explicit user action.
+pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("settings") {
+        w.show()?;
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
+        .title("Claudepop 设置")
+        .inner_size(720.0, 620.0)
+        .min_inner_size(560.0, 480.0)
+        .resizable(true)
+        .build()?;
+    Ok(())
+}
+
+/// Hide a surface once its stack is empty.
+pub fn conceal(app: &AppHandle, surface: Surface) {
+    let label = match surface {
+        Surface::Panel => "panel",
+        Surface::Alert => "alert",
+    };
+    if let Some(w) = app.get_webview_window(label) {
+        let _ = w.hide();
+    }
+}

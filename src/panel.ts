@@ -1,0 +1,261 @@
+/**
+ * Corner panel: a single continuous stack of cards, zero gap between them.
+ *
+ * Timer policy: every card owns its own countdown, but the countdown pauses
+ * while the pointer is anywhere over the stack — moving between cards should not
+ * reset a neighbour's timer. Dismissal is reported back to Rust, which owns the
+ * window height, so the window shrinks as cards leave.
+ */
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { CardView, MAX_VISIBLE, el } from "./ipc";
+
+interface Entry {
+  card: CardView;
+  node: HTMLElement;
+  remaining: number;
+  timer: number | null;
+  startedAt: number;
+}
+
+const app = document.getElementById("app")!;
+const stack = el("div", "stack empty");
+let overflowNode: HTMLElement | null = null;
+app.appendChild(stack);
+
+const entries: Entry[] = [];
+/** Cards pushed past the visible limit; shown in the "+N" row. */
+const collapsed: CardView[] = [];
+let hovering = false;
+
+function startTimer(entry: Entry): void {
+  if (hovering || entry.card.ttl_ms <= 0) return;
+  entry.startedAt = Date.now();
+  entry.timer = window.setTimeout(
+    () => dismiss(entry.card.id),
+    entry.remaining,
+  );
+}
+
+function pauseTimers(): void {
+  for (const e of entries) {
+    if (e.timer === null) continue;
+    window.clearTimeout(e.timer);
+    e.timer = null;
+    e.remaining = Math.max(0, e.remaining - (Date.now() - e.startedAt));
+  }
+}
+
+function resumeTimers(): void {
+  for (const e of entries) startTimer(e);
+}
+
+stack.addEventListener("pointerenter", () => {
+  hovering = true;
+  stack.classList.add("paused");
+  pauseTimers();
+});
+
+stack.addEventListener("pointerleave", () => {
+  hovering = false;
+  stack.classList.remove("paused");
+  resumeTimers();
+});
+
+function buildCard(card: CardView): HTMLElement {
+  const node = el("div", "card");
+  node.dataset.urgency = card.urgency;
+  node.dataset.id = card.id;
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+  node.setAttribute("aria-label", `${card.title}。${card.body}`);
+
+  const head = el("div", "card-head");
+  head.appendChild(el("span", "dot"));
+  head.appendChild(el("span", "card-title", card.title));
+
+  const close = el("button", "card-close", "✕");
+  close.title = "关闭";
+  close.setAttribute("aria-label", "关闭通知");
+  close.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    void dismiss(card.id);
+  });
+
+  const body = el("div", "card-body", card.body);
+
+  const sub = el("div", "card-sub", card.subtitle);
+
+  node.append(head, close, body, sub);
+
+  const open = () => void openProject(card);
+  node.addEventListener("click", open);
+  node.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      open();
+    } else if (ev.key === "Escape") {
+      void dismiss(card.id);
+    }
+  });
+
+  return node;
+}
+
+async function openProject(card: CardView): Promise<void> {
+  try {
+    await invoke<boolean>("focus_project", { cwd: card.cwd });
+  } catch (e) {
+    console.error("focus_project failed", e);
+  }
+  await dismiss(card.id);
+}
+
+async function dismiss(id: string): Promise<void> {
+  const idx = entries.findIndex((e) => e.card.id === id);
+  if (idx >= 0) {
+    const entry = entries[idx];
+    if (entry.timer !== null) window.clearTimeout(entry.timer);
+    entries.splice(idx, 1);
+    entry.node.remove();
+    // Promote a collapsed card into the freed slot.
+    const promoted = collapsed.shift();
+    if (promoted) pushEntry(promoted);
+  } else {
+    const ci = collapsed.findIndex((c) => c.id === id);
+    if (ci >= 0) collapsed.splice(ci, 1);
+  }
+
+  renderOverflow();
+  await invoke("dismiss", { id, surface: "panel" }).catch(() => {});
+
+  if (entries.length === 0 && collapsed.length === 0) {
+    stack.classList.add("empty");
+  }
+  syncGeometry();
+}
+
+function pushEntry(card: CardView): void {
+  const node = buildCard(card);
+  stack.appendChild(node); // before the overflow row, if present
+  const entry: Entry = {
+    card,
+    node,
+    remaining: card.ttl_ms,
+    timer: null,
+    startedAt: 0,
+  };
+  entries.push(entry);
+  startTimer(entry);
+}
+
+/**
+ * Tell Rust how big the panel should be. The frontend is the source of truth:
+ * it is the only place that knows which cards are rendered after eviction,
+ * folding and expiry.
+ */
+function syncGeometry(): void {
+  void invoke("panel_resize", {
+    visible: entries.length,
+    overflow: collapsed.length > 0,
+  }).catch((e) => console.error("panel_resize failed", e));
+}
+
+function renderOverflow(): void {
+  const hidden = collapsed.length;
+
+  if (hidden <= 0) {
+    overflowNode?.remove();
+    overflowNode = null;
+    return;
+  }
+
+  if (!overflowNode) {
+    overflowNode = el("div", "overflow");
+    overflowNode.setAttribute("role", "button");
+    overflowNode.tabIndex = 0;
+    overflowNode.addEventListener("click", () => clearCollapsed());
+    overflowNode.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        clearCollapsed();
+      }
+    });
+    stack.appendChild(overflowNode);
+  }
+  // The window is sized for MAX_VISIBLE cards, so expanding is not possible;
+  // the folded cards are older ones that were pushed out by newer arrivals.
+  overflowNode.textContent = `清除 ${hidden} 条较早通知`;
+  overflowNode.title = "这些通知已被更新的通知挤出，点击全部关闭";
+}
+
+/** Drop every folded card and tell the daemon, so its count matches. */
+function clearCollapsed(): void {
+  const gone = collapsed.splice(0, collapsed.length);
+  for (const card of gone) {
+    void invoke("dismiss", { id: card.id, surface: "panel" }).catch(() => {});
+  }
+  renderOverflow();
+  syncGeometry();
+}
+
+function addCard(card: CardView): void {
+  stack.classList.remove("empty");
+
+  // When the stack is full, evict the oldest visible card so the newest one is
+  // always readable. Hiding new cards behind a "+N" row means the user cannot
+  // see the notification that just happened, which defeats the purpose.
+  // Evicted cards move to the folded list; their dedupe entry is dropped so a
+  // later notice for the same session+kind renders fresh.
+  while (entries.length >= MAX_VISIBLE) {
+    const oldest = entries.shift();
+    if (!oldest) break;
+    if (oldest.timer !== null) window.clearTimeout(oldest.timer);
+    oldest.node.remove();
+    collapsed.push(oldest.card);
+    void invoke("dismiss", { id: oldest.card.id, surface: "panel" }).catch(
+      () => {},
+    );
+  }
+
+  pushEntry(card);
+  renderOverflow();
+  syncGeometry();
+}
+
+/** Keep the strip sized to what it shows. */
+function reportSize(): void {
+  // Rust owns the window rect; nothing to do here beyond CSS. Hook kept for
+  // clarity if we later add a measured-height path.
+}
+
+void reportSize;
+
+/** Resolves once every event listener is attached. The daemon waits for this
+ * (via `frontend_ready`) before emitting, so no card is dropped on startup. */
+export const ready: Promise<void> = Promise.all([
+  listen<CardView>("card", (event) => addCard(event.payload)),
+  listen<{ id: string; card: CardView }>("replace", (event) => {
+    const { id, card } = event.payload;
+    const entry = entries.find((e) => e.card.id === id);
+    if (!entry) {
+      // The card may already have expired; render the new one normally.
+      addCard(card);
+      return;
+    }
+    if (entry.timer !== null) window.clearTimeout(entry.timer);
+    entry.card = card;
+    entry.remaining = card.ttl_ms;
+    const fresh = buildCard(card);
+    entry.node.replaceWith(fresh);
+    entry.node = fresh;
+    startTimer(entry);
+  }),
+]).then(() => undefined);
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && entries.length > 0) {
+    void dismiss(entries[entries.length - 1].card.id);
+  }
+});

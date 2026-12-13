@@ -1,0 +1,112 @@
+# Claudepop
+
+Claude Code 的桌面通知面板。Windows 上先跑通，架构跨平台。
+
+代替系统 Toast：位置、尺寸、样式、时长、交互全部自己控制。
+
+```
+hook 4ms 投递 ──▶ 常驻守护进程 ──▶ 自绘卡片（角落 / 居中）
+```
+
+## 为什么不是 Windows Toast
+
+| | 系统 Toast | Claudepop |
+|---|---|---|
+| 位置 | 固定右下 | 跟随项目窗口所在屏，可角落或居中 |
+| 时长 | ~5s，系统决定 | 悬停暂停 / 直到你处理 |
+| 样式 | 模板锁死 | 完全自绘 |
+| 专注模式 | 直接吞掉 | 自己判断并合并，解除后补发 |
+| 需要授权时 | 只能弹一句话 | 大卡片 + 操作按钮 |
+
+## 架构
+
+```
+Claude Code hook (stdin JSON)
+  └─ claudepop.exe hook ── 长度前缀帧 ──▶ \\.\pipe\claudepop-v1
+        │ 连不上 → 落 spool + DETACHED 拉起 daemon → 仍 exit 0
+        ▼
+  daemon (Tauri 2, 托盘常驻)
+    ├─ pipe.rs     帧协议（多会话并发不串包）
+    ├─ spool.rs    守护进程不在时也不丢
+    ├─ rules.rs    去重 / 勿扰 / 全屏 / 前台 / 静音
+    ├─ enrich.rs   last_assistant_message 优先，transcript 尾部兜底
+    └─ 两个窗口：corner 面板 + center 告警卡
+```
+
+三个关键设计：
+
+1. **长度前缀帧**，不是 JSONL。多个会话同时触发 hook 时裸 JSONL 会串包。
+2. **角落只用一个连续面板**，卡片间 0 间距。窗口矩形严格贴合面板，因此没有透明死区，不需要 `ignore_cursor_events` 或全局鼠标钩子。
+3. **hook 走 exec form**（`args` 字段），不经 shell。相比 PowerShell 版省掉 200–600ms 冷启动。
+
+## 构建
+
+需要 Rust 1.77+、Node 18+、MSVC + Windows SDK、WebView2（Win11 自带）。
+
+```bash
+npm install
+npm run tauri:build     # 产物：src-tauri/target/release/claudepop.exe
+```
+
+## 安装
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+会做三件事：写入 hooks、注册开机自启、启动守护进程。
+
+**会移除旧的 `claude-notify` 条目**（Python 版 exe 和 PowerShell 版 `notify.ps1` 都识别），否则一次事件会弹两次。
+
+装完**重启 Claude Code 会话**（hooks 只对新会话加载）。
+
+```powershell
+# 卸载
+powershell -ExecutionPolicy Bypass -File uninstall.ps1
+```
+
+## 用法
+
+```bash
+claudepop              # 启动守护进程
+claudepop demo         # 预览卡片（已运行时转发给守护进程）
+claudepop --settings   # 设置窗口
+claudepop status       # 守护进程状态 + 待投递数量
+claudepop install      # 只写 hooks（不动自启）
+claudepop uninstall    # 移除自身与旧通知器条目
+```
+
+托盘菜单：设置 / 预览 / 暂停 1 小时 / 恢复 / 显示待处理 / 退出。
+
+## 通知分级
+
+| 级别 | 触发 | 表现 |
+|---|---|---|
+| info | `Stop`、`SubagentStop` | 角落面板，6s，悬停暂停，最多 4 张后自动挤掉最旧的 |
+| action | `Notification`：`permission_prompt` / `idle_prompt` / `elicitation_*` / `agent_needs_input` | 居中大卡片，直到点击或 Esc |
+
+不弹的情况（可在设置里关）：全屏应用、演示模式、专注助手、项目已在前台且你正在输入、项目已静音、全局暂停中。
+
+## 配置
+
+`%APPDATA%\claudepop\config.json`，或通过设置窗口修改。
+
+## 日志
+
+`%LOCALAPPDATA%\claudepop\logs\daemon.log`，超过 1 MiB 轮转。
+
+GUI 子系统程序不输出到终端，排查问题看这个文件。
+
+## 已知边界
+
+- Windows 已实测；macOS / Linux 只有接口与安全默认实现，未实现、未验证。
+- 常驻内存约 26 MB（空载）；WebView 窗口仅在首条通知时创建。
+- 权限批准（卡片内直接 Allow/Deny）留给 V2；当前只做通知 + 跳转。
+
+## 测试
+
+```bash
+cd src-tauri && cargo test   # 45 项：帧协议并发、规则引擎、transcript 解析、settings 合并
+```
+
+`CLAUDEPOP_CLAUDE_HOME` 可把 install/uninstall 指向临时目录，避免改动真实配置。

@@ -1,0 +1,454 @@
+//! Daemon: wires the pipe, rules, enrichment and windows together.
+//!
+//! Message flow:
+//!   parse frame → enrich into a Card → run rules → emit to the right window
+//!
+//! The daemon owns no timers for card expiry: the frontend does, and reports
+//! back via `dismiss`. That keeps the daemon from accumulating a timer per card
+//! and keeps dismissal logic where the animation lives.
+
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::config::Config;
+use crate::enrich::Card;
+use crate::payload::Notice;
+use crate::platform;
+use crate::rules::{self, Decision, Env, Urgency};
+use crate::{pipe, spool, windows};
+
+/// What the frontend receives for one card.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CardView {
+    pub id: String,
+    pub title: String,
+    pub body: String,
+    pub subtitle: String,
+    pub urgency: String,
+    pub project: String,
+    pub cwd: String,
+    pub ttl_ms: u64,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Action {
+    pub id: String,
+    pub label: String,
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn build_env(config: &Config, notice: &Notice) -> Env {
+    let plat = platform::current();
+    let respect = config.respect_shell_state;
+    Env {
+        suppressed_by_shell: respect && plat.shell_suppressed(),
+        focus_assist: respect && plat.focus_assist(),
+        project_foreground: plat.is_project_foreground(&notice.cwd),
+        idle_secs: plat.idle_secs(),
+        muted_project: config.is_muted(&notice.project),
+        paused_until_ms: config.paused_until_ms,
+        now_ms: now_ms(),
+    }
+}
+
+fn to_view(notice: &Notice, card: Card) -> CardView {
+    let actions = match card.urgency {
+        Urgency::Action => vec![
+            Action {
+                id: "focus".to_string(),
+                label: "前往处理".to_string(),
+            },
+            Action {
+                id: "dismiss".to_string(),
+                label: "忽略".to_string(),
+            },
+        ],
+        Urgency::Info => vec![Action {
+            id: "focus".to_string(),
+            label: "打开".to_string(),
+        }],
+    };
+    CardView {
+        id: notice.id.clone(),
+        title: card.title,
+        body: card.body,
+        subtitle: card.subtitle,
+        urgency: card.urgency.as_str().to_string(),
+        project: card.project,
+        cwd: notice.cwd.clone(),
+        ttl_ms: rules::timeout_ms(card.urgency),
+        actions,
+    }
+}
+
+/// Queue of notices deferred by the rules engine, shown when the shell quiets.
+pub struct Pending(pub Mutex<Vec<CardView>>);
+
+/// Handle one notice end to end. No reply is produced: the hook has already
+/// exited by the time a card is rendered (see `pipe::serve`).
+pub fn handle_notice(app: &AppHandle, notice: Notice) {
+    let config = Config::load();
+    let env = build_env(&config, &notice);
+    let decision = rules::decide(&notice, &env);
+    crate::logline!(
+        "notice event={} nt={} project={} urgency={:?} -> {:?} (fg={} idle={}s suppressed={})",
+        notice.event,
+        notice.notification_type,
+        notice.project,
+        rules::urgency_of(&notice),
+        decision,
+        env.project_foreground,
+        env.idle_secs,
+        env.suppressed_by_shell || env.focus_assist
+    );
+
+    match decision {
+        Decision::Drop => {}
+        Decision::Defer => {
+            let card = to_view(&notice, crate::enrich::render(&notice));
+            let pending = app.state::<Pending>();
+            let mut q = pending.0.lock().unwrap_or_else(|p| p.into_inner());
+            // Bound the queue: a week of fullscreen must not eat memory.
+            if q.len() < 50 {
+                q.push(card);
+            }
+        }
+        decision => {
+            let card = to_view(&notice, crate::enrich::render(&notice));
+            let surface = match decision {
+                Decision::ShowCenter => windows::Surface::Alert,
+                _ => windows::Surface::Panel,
+            };
+
+            // Same session + same kind already on screen: update that card in
+            // place instead of growing the stack. Otherwise a session that
+            // prompts twice shows two near-identical cards.
+            let key = rules::dedupe_key(&notice);
+            let previous = {
+                let state = app.state::<windows::Surfaces>();
+                let mut keys = state.keys.lock().unwrap_or_else(|p| p.into_inner());
+                keys.insert(key, card.id.clone())
+            };
+
+            match previous {
+                Some(old_id) => replace(app, surface, &old_id, card),
+                None => show(app, surface, card),
+            }
+        }
+    }
+}
+
+/// Emit a card that replaces an existing one on the same surface. The window
+/// count does not change, so the panel is not resized.
+fn replace(app: &AppHandle, surface: windows::Surface, old_id: &str, card: CardView) {
+    let label = match surface {
+        windows::Surface::Panel => "panel",
+        windows::Surface::Alert => "alert",
+    };
+    let _ = app.emit_to(label, "replace", serde_json::json!({
+        "id": old_id,
+        "card": card,
+    }));
+}
+
+fn show(app: &AppHandle, surface: windows::Surface, card: CardView) {
+    let id = card.id.clone();
+    let label = surface_label(surface);
+
+    // `reveal` creates the webview on first use, but a fresh webview has not
+    // run its script yet, so an emit right now would be dropped. Queue instead
+    // and let `frontend_ready` replay it.
+    let ready = match windows::reveal(app, surface) {
+        Ok(ready) => ready,
+        Err(e) => {
+            crate::logline!("reveal failed for {id} on {label}: {e}");
+            return;
+        }
+    };
+
+    if !ready {
+        crate::logline!("queueing {id} for {label} (webview not ready yet)");
+        let state = app.state::<windows::Surfaces>();
+        let mut q = state.backlog.lock().unwrap_or_else(|p| p.into_inner());
+        if let Ok(json) = serde_json::to_string(&card) {
+            q.push((label.to_string(), json));
+        }
+        return;
+    }
+
+    crate::logline!("show {id} on {label} title={:?}", card.title);
+    emit_card(app, surface, card);
+}
+
+/// Lay out the surface and push one card to it. Assumes the webview is ready.
+fn emit_card(app: &AppHandle, surface: windows::Surface, card: CardView) {
+    match surface {
+        windows::Surface::Panel => {
+            // Size only: the frontend reports the final geometry once it has
+            // rendered the card (see `panel_resize`).
+            let _ = app.emit_to("panel", "card", &card);
+        }
+        windows::Surface::Alert => {
+            if let Err(e) = windows::layout_alert(app) {
+                crate::logline!("alert layout failed: {e}");
+            }
+            let _ = app.emit_to("alert", "card", &card);
+        }
+    }
+}
+
+fn surface_label(surface: windows::Surface) -> &'static str {
+    match surface {
+        windows::Surface::Panel => "panel",
+        windows::Surface::Alert => "alert",
+    }
+}
+
+/// Serve the pipe. Caller must have already guaranteed single instance.
+pub fn run(app: AppHandle) -> anyhow::Result<()> {
+    let drained = spool::drain();
+    crate::logline!("draining {} spooled notices", drained.len());
+    for notice in drained {
+        handle_notice(&app, notice);
+    }
+
+    let app_for_pipe = app.clone();
+    std::thread::spawn(move || {
+        crate::logline!("pipe server starting");
+        let result = pipe::serve::<Notice, _>(|notice| handle_notice(&app_for_pipe, notice));
+        match result {
+            Ok(()) => crate::logline!("pipe server exited cleanly"),
+            Err(e) => crate::logline!("pipe server stopped: {e}"),
+        }
+    });
+
+    Ok(())
+}
+
+/// Deliver a card to whatever daemon is already running, via the pipe.
+///
+/// Used by `demo` and `--settings` when a daemon owns the socket: they must not
+/// start a second instance (two pipes would silently drop notifications, since
+/// only one can bind the name).
+fn forward_to_running(notice: &Notice) -> bool {
+    matches!(pipe::send(notice, std::time::Duration::from_millis(500)), Ok(()))
+}
+
+/// Exit when another daemon already owns the socket. Prints nothing: this is
+/// the normal path when the user double-clicks the binary twice.
+pub fn exit_if_already_running() -> bool {
+    pipe::is_running()
+}
+
+/// Frontend commands.
+///
+/// The panel's geometry is owned by the frontend, because only the frontend
+/// knows how many cards are actually rendered (it evicts, folds and expires
+/// them). Rust just applies the requested height and hides the surface at zero.
+/// Tracking a separate counter in Rust invited drift; this removes it.
+#[tauri::command]
+pub fn panel_resize(app: AppHandle, visible: usize, overflow: bool) -> bool {
+    if visible == 0 && !overflow {
+        windows::conceal(&app, windows::Surface::Panel);
+        return true;
+    }
+    if let Err(e) = windows::layout_panel(&app, visible, overflow) {
+        crate::logline!("panel_resize({visible}, {overflow}) failed: {e}");
+        return false;
+    }
+    true
+}
+
+/// Drop a card's dedupe entry so the next notice with the same session+kind is
+/// shown fresh rather than replacing a card that no longer exists.
+#[tauri::command]
+pub fn dismiss(app: AppHandle, id: String, surface: String) -> bool {
+    {
+        let state = app.state::<windows::Surfaces>();
+        let mut keys = state.keys.lock().unwrap_or_else(|p| p.into_inner());
+        keys.retain(|_, v| v != &id);
+    }
+
+    // The alert holds at most one card, so it owns its own lifetime; the panel
+    // is resized by `panel_resize` from the frontend.
+    if surface == "alert" {
+        windows::conceal(&app, windows::Surface::Alert);
+    } else {
+        let state = app.state::<windows::Surfaces>();
+        let mut c = state.panel_count.lock().unwrap_or_else(|p| p.into_inner());
+        *c = c.saturating_sub(1);
+    }
+    true
+}
+
+/// Bring the editor for a card's directory to the front.
+#[tauri::command]
+pub fn focus_project(app: AppHandle, cwd: String) -> bool {
+    let ok = platform::current().focus_project(&cwd);
+    if !ok {
+        eprintln!("claudepop: could not focus {cwd}");
+    }
+    // The user asked for this window, so it may take focus now.
+    if let Some(w) = app.get_webview_window("panel") {
+        let _ = w.set_focusable(true);
+    }
+    ok
+}
+
+#[tauri::command]
+pub fn get_config() -> Config {
+    Config::load()
+}
+
+/// Called by each surface once its listeners are attached. This is the moment
+/// the webview can safely receive events: it shows the window and replays any
+/// cards that arrived during startup.
+#[tauri::command]
+pub fn frontend_ready(app: AppHandle, view: String) -> usize {
+    let surface = if view == "alert" {
+        windows::Surface::Alert
+    } else {
+        windows::Surface::Panel
+    };
+    let label = surface_label(surface);
+
+    // Anything queued while this surface was not ready goes out now, in order.
+    // The lock is released before emitting: `emit_card` touches the same state
+    // (panel_count), so holding it here would deadlock.
+    let queued: Vec<String> = {
+        let state = app.state::<windows::Surfaces>();
+        let mut backlog = state.backlog.lock().unwrap_or_else(|p| p.into_inner());
+        let mut mine = Vec::new();
+        backlog.retain(|(l, json)| {
+            if l == label {
+                mine.push(json.clone());
+                false
+            } else {
+                true
+            }
+        });
+        mine
+    };
+
+    let count = queued.len();
+    for json in queued {
+        if let Ok(card) = serde_json::from_str::<CardView>(&json) {
+            emit_card(&app, surface, card);
+        }
+    }
+
+    if let Some(w) = app.get_webview_window(label) {
+        let _ = w.show();
+    }
+    crate::logline!("frontend_ready {label}, replayed {count}");
+    count
+}
+
+/// Persist settings edited in the settings window.
+#[tauri::command]
+pub fn save_config(config: Config) -> Result<(), String> {
+    config.save().map_err(|e| e.to_string())
+}
+
+/// Emit whatever was deferred, e.g. when the shell leaves fullscreen.
+#[tauri::command]
+pub fn flush_pending(app: AppHandle) -> usize {
+    let pending = app.state::<Pending>();
+    let items = {
+        let mut q = pending.0.lock().unwrap_or_else(|p| p.into_inner());
+        std::mem::take(&mut *q)
+    };
+    let n = items.len();
+    for card in items {
+        let surface = if card.urgency == "action" {
+            windows::Surface::Alert
+        } else {
+            windows::Surface::Panel
+        };
+        show(&app, surface, card);
+    }
+    n
+}
+
+const DEMO_SAMPLES: [(Urgency, &str, &str, &str); 2] = [
+    (
+        Urgency::Info,
+        "回复完成",
+        "已修复 3 处空指针，测试通过，共改动 4 个文件。",
+        "Stop",
+    ),
+    (
+        Urgency::Action,
+        "需要授权",
+        "Bash: git push --force origin main",
+        "Notification",
+    ),
+];
+
+/// Send the preview samples to the daemon that already owns the socket.
+pub fn forward_demo_to_daemon() {
+    for (i, (urgency, _title, body, event)) in DEMO_SAMPLES.iter().enumerate() {
+        let notice = demo_notice(i as u64, urgency, body, event);
+        if !forward_to_running(&notice) {
+            eprintln!("claudepop: 转发预览失败，守护进程可能正在退出");
+            return;
+        }
+    }
+    eprintln!("claudepop: 已把预览卡片交给正在运行的守护进程");
+}
+
+/// Render the preview cards in this process (no daemon was running).
+pub fn demo_local(app: &AppHandle) {
+    for (i, (urgency, title, body, event)) in DEMO_SAMPLES.iter().enumerate() {
+        let notice = demo_notice(i as u64, urgency, body, event);
+        let card = to_view(
+            &notice,
+            crate::enrich::Card {
+                title: (*title).into(),
+                body: (*body).into(),
+                subtitle: "claudepop · default".into(),
+                urgency: *urgency,
+                project: "claudepop".into(),
+            },
+        );
+        let surface = match urgency {
+            Urgency::Action => windows::Surface::Alert,
+            Urgency::Info => windows::Surface::Panel,
+        };
+        show(app, surface, card);
+    }
+}
+
+fn demo_notice(seq: u64, urgency: &Urgency, body: &str, event: &str) -> Notice {
+    Notice {
+        v: 1,
+        kind: "notify".into(),
+        id: format!("demo-{}-{}", seq, now_ms()),
+        event: event.to_string(),
+        session_id: format!("demo-{seq}"),
+        cwd: r"C:\app\claudepop".into(),
+        project: "claudepop".into(),
+        transcript_path: String::new(),
+        permission_mode: "default".into(),
+        agent_type: String::new(),
+        message: body.to_string(),
+        notification_type: if *urgency == Urgency::Action {
+            "permission_prompt".into()
+        } else {
+            String::new()
+        },
+        last_assistant_message: String::new(),
+        tool_name: String::new(),
+        tool_summary: String::new(),
+    }
+}

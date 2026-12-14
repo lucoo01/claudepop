@@ -8,6 +8,8 @@ const zh = {
   closeAria: "关闭通知",
   cardAria: "{title}。{body}",
   alertHint: "点击按钮处理",
+  expand: "展开",
+  collapse: "收起",
   clearOlder: "清除 {n} 条较早通知",
   clearOlderTitle: "这些通知已被更新的通知挤出，点击全部关闭",
 
@@ -105,6 +107,8 @@ const en: Record<Key, string> = {
   closeAria: "Dismiss notification",
   cardAria: "{title}. {body}",
   alertHint: "Use the buttons to continue",
+  expand: "Expand",
+  collapse: "Collapse",
   clearOlder: "Clear {n} older notification(s)",
   clearOlderTitle: "These were pushed out by newer notifications; click to clear all",
 

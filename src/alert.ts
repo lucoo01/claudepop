@@ -8,6 +8,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { createMarkdownBody } from "./card";
 import { t } from "./i18n";
 import { CardView, el } from "./ipc";
 import type { UiState } from "./ui";
@@ -46,6 +47,11 @@ function pauseTimer(): void {
   remaining = Math.max(0, remaining - (Date.now() - startedAt));
 }
 
+function resizeAlert(box: HTMLElement): void {
+  // +24 accounts for the shell's 12px padding on each side.
+  void invoke("alert_resize", { height: box.scrollHeight + 24 }).catch(() => {});
+}
+
 function build(card: CardView): HTMLElement {
   const box = el("div", "alert");
   const cardId = card.id;
@@ -53,7 +59,7 @@ function build(card: CardView): HTMLElement {
   box.setAttribute("role", "alertdialog");
   box.setAttribute(
     "aria-label",
-    t("cardAria", { title: card.title, body: card.body }),
+    t("cardAria", { title: card.title, body: card.subtitle }),
   );
 
   const head = el("div", "card-head");
@@ -68,8 +74,10 @@ function build(card: CardView): HTMLElement {
   close.addEventListener("click", () => void dismissCard(cardId));
   head.appendChild(close);
 
-  const body = el("div", "card-body", card.body);
-  const sub = el("div", "card-sub", card.subtitle);
+  const { body, toggle } = createMarkdownBody(card.body, () => resizeAlert(box));
+  const foot = el("div", "alert-foot");
+  foot.appendChild(el("span", "card-sub", card.subtitle));
+  foot.appendChild(toggle);
 
   const actions = el("div", "actions");
   for (const a of card.actions) {
@@ -88,7 +96,7 @@ function build(card: CardView): HTMLElement {
   }
 
   hintEl = el("div", "alert-hint", t("alertHint"));
-  box.append(head, body, sub, actions, hintEl);
+  box.append(head, body, foot, actions, hintEl);
   return box;
 }
 
@@ -99,8 +107,8 @@ function show(card: CardView): void {
   const box = build(card);
   shell.replaceChildren(box);
   // Let Rust grow the window to the card's natural height; the shell keeps the
-  // card centred inside it. +24 accounts for the shell's 12px padding.
-  void invoke("alert_resize", { height: box.scrollHeight + 24 }).catch(() => {});
+  // card centred inside it.
+  resizeAlert(box);
   startTimer();
 }
 

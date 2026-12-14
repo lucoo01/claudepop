@@ -9,6 +9,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { createMarkdownBody } from "./card";
 import { t } from "./i18n";
 import { CardView, el } from "./ipc";
 import { maxVisible, setMaxVisible, type UiState } from "./ui";
@@ -71,7 +72,7 @@ function buildCard(card: CardView): HTMLElement {
   node.dataset.id = card.id;
   node.tabIndex = 0;
   node.setAttribute("role", "button");
-  node.setAttribute("aria-label", t("cardAria", { title: card.title, body: card.body }));
+  node.setAttribute("aria-label", t("cardAria", { title: card.title, body: card.subtitle }));
 
   const head = el("div", "card-head");
   head.appendChild(el("span", "dot"));
@@ -85,15 +86,19 @@ function buildCard(card: CardView): HTMLElement {
     void dismiss(card.id);
   });
 
-  const body = el("div", "card-body", card.body);
+  const { body, toggle } = createMarkdownBody(card.body, syncGeometry);
 
-  const sub = el("div", "card-sub", card.subtitle);
+  const foot = el("div", "card-foot");
+  foot.appendChild(el("span", "card-sub", card.subtitle));
+  foot.appendChild(toggle);
 
-  node.append(head, close, body, sub);
+  node.append(head, close, body, foot);
 
   const open = () => void openProject(card);
   node.addEventListener("click", open);
   node.addEventListener("keydown", (ev) => {
+    // Let the close button, toggle and links handle their own keys.
+    if ((ev.target as HTMLElement).closest("button, a")) return;
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
       open();
@@ -168,9 +173,16 @@ function pushEntry(card: CardView): void {
  * folding and expiry.
  */
 function syncGeometry(): void {
+  // Cards have variable heights (expanded Markdown), so measure the rendered
+  // stack instead of assuming one fixed row per card.
+  const height = Array.from(stack.children).reduce(
+    (sum, child) => sum + child.getBoundingClientRect().height,
+    0,
+  );
   void invoke("panel_resize", {
     visible: entries.length,
     overflow: collapsed.length > 0,
+    height,
   }).catch((e) => console.error("panel_resize failed", e));
 }
 
@@ -267,6 +279,8 @@ export const ready: Promise<void> = Promise.all([
     entry.node.replaceWith(fresh);
     entry.node = fresh;
     startTimer(entry);
+    // The replaced card may be shorter/taller (different Markdown body).
+    syncGeometry();
   }),
   listen<UiState>("config-changed", (event) => {
     setMaxVisible(event.payload.max_visible);
@@ -291,7 +305,7 @@ export const ready: Promise<void> = Promise.all([
       }
       entry.node.setAttribute(
         "aria-label",
-        t("cardAria", { title: entry.card.title, body: entry.card.body }),
+        t("cardAria", { title: entry.card.title, body: entry.card.subtitle }),
       );
     }
     renderOverflow();

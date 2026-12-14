@@ -22,7 +22,7 @@ use crate::i18n::{self, Lang};
 
 /// Logical size of one card, in CSS pixels. The webview renders at this size;
 /// the window is grown to fit the stack.
-pub const CARD_WIDTH: f64 = 360.0;
+pub const CARD_WIDTH: f64 = 420.0;
 pub const CARD_HEIGHT: f64 = 96.0;
 /// Overflow row ("+N 更多") height.
 pub const OVERFLOW_HEIGHT: f64 = 36.0;
@@ -153,24 +153,37 @@ fn apply_no_activate(win: &tauri::WebviewWindow) {
 
 /// Grow or shrink the panel to hold `visible` cards plus the optional overflow
 /// row. The configured corner decides which edge stays anchored.
-pub fn layout_panel(app: &AppHandle, visible: usize, overflow: bool) -> tauri::Result<()> {
+pub fn layout_panel(
+    app: &AppHandle,
+    visible: usize,
+    overflow: bool,
+    measured_height: f64,
+) -> tauri::Result<()> {
     let Some(win) = app.get_webview_window("panel") else {
         return Ok(());
     };
-    // `visible == 0 && overflow` is the overflow-only state: the window must be
-    // just the overflow row, not a blank card plus the row.
-    let rows = visible as f64;
-    let height = rows * CARD_HEIGHT + if overflow { OVERFLOW_HEIGHT } else { 0.0 };
     let scale = win.scale_factor().unwrap_or(1.0);
-
     let width_px = (CARD_WIDTH * scale).round() as u32;
-    let height_px = (height * scale).round() as u32;
-    win.set_size(PhysicalSize::new(width_px, height_px))?;
+    // The frontend measures the real card stack (cards can be expanded). Fall
+    // back to the fixed row math if it did not provide a height.
+    let fallback = visible as f64 * CARD_HEIGHT
+        + if overflow { OVERFLOW_HEIGHT } else { 0.0 };
+    let mut height = if measured_height > 0.0 {
+        measured_height
+    } else {
+        fallback
+    };
 
     if let Some(monitor) = win.current_monitor().ok().flatten() {
         let screen = monitor.size();
         let origin = monitor.position();
         let margin = (EDGE_MARGIN * scale).round() as i32;
+        // Never grow taller than the screen; the frontend scrolls the stack.
+        let max_height = (screen.height as f64 / scale - 2.0 * EDGE_MARGIN).max(CARD_HEIGHT);
+        height = height.min(max_height);
+        let height_px = (height * scale).round() as u32;
+        win.set_size(PhysicalSize::new(width_px, height_px))?;
+
         let corner = Config::load().panel_corner;
         let right = corner.ends_with("right");
         let bottom = corner.starts_with("bottom");
@@ -185,6 +198,9 @@ pub fn layout_panel(app: &AppHandle, visible: usize, overflow: bool) -> tauri::R
             origin.y + margin
         };
         win.set_position(PhysicalPosition::new(x, y))?;
+    } else {
+        let height_px = (height * scale).round() as u32;
+        win.set_size(PhysicalSize::new(width_px, height_px))?;
     }
     Ok(())
 }

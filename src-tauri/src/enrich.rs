@@ -1,24 +1,35 @@
 //! Turn a notice into the text a card displays.
 //!
-//! Order of preference for the body:
+//! Title preference: Claude's generated conversation title (`ai-title`), then
+//! the last user prompt (`last-prompt`), then the last user message in the
+//! transcript, then the event status ("reply finished", "permission needed").
+//!
+//! Body preference:
 //!   1. `Notification.message` (what Claude actually asked for)
 //!   2. tool summary for permission events (`Bash: git push --force`)
 //!   3. `last_assistant_message` — supplied by Claude Code on Stop/SubagentStop
-//!      precisely so hooks need not read the transcript
 //!   4. tail of the transcript as a fallback, read incrementally
+//!
+//! The body is kept as Markdown (newlines intact) and rendered by the frontend.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use serde_json::Value;
+
 use crate::i18n::{self, Lang};
 use crate::payload::{one_line, Notice};
 use crate::rules::{self, Urgency};
 
-/// How much of the transcript tail to consider. Transcripts grow to tens of MB;
-/// the last assistant turn is always inside the final few KB.
-const TAIL_BYTES: u64 = 8 * 1024;
-const BODY_LIMIT: usize = 220;
+/// How much of the transcript tail to consider. Claude appends `ai-title` and
+/// `last-prompt` near the end; 64 KiB covers a long final answer plus them.
+const TAIL_BYTES: u64 = 64 * 1024;
+/// The body is sent in full (the frontend collapses it); this only guards
+/// against pathological payloads.
+const BODY_LIMIT: usize = 16_000;
+/// The conversation title is a single line.
+const TITLE_LIMIT: usize = 80;
 
 pub struct Card {
     pub title: String,
@@ -26,6 +37,14 @@ pub struct Card {
     pub subtitle: String,
     pub urgency: Urgency,
     pub project: String,
+}
+
+#[derive(Default)]
+struct TranscriptInfo {
+    ai_title: Option<String>,
+    last_prompt: Option<String>,
+    last_user: Option<String>,
+    last_assistant: Option<String>,
 }
 
 fn truncate(s: &str, limit: usize) -> String {
@@ -58,8 +77,8 @@ fn title_for(n: &Notice, urgency: Urgency, lang: Lang) -> String {
     }
 }
 
-fn subtitle_for(n: &Notice) -> String {
-    let mut parts: Vec<String> = Vec::new();
+fn subtitle_for(n: &Notice, status: &str) -> String {
+    let mut parts: Vec<String> = vec![status.to_string()];
     if !n.project.is_empty() {
         parts.push(n.project.clone());
     }
@@ -72,35 +91,69 @@ fn subtitle_for(n: &Notice) -> String {
     parts.join(" · ")
 }
 
+/// Extract text blocks from a transcript message. Tool results and tool_use
+/// blocks have no `text`, so they are skipped naturally.
+fn message_text(message: &Value) -> Option<String> {
+    let content = message.get("content")?;
+    let text = match content {
+        Value::String(s) => s.clone(),
+        Value::Array(blocks) => blocks
+            .iter()
+            .filter(|b| b.get("type").and_then(|t| t.as_str()) == Some("text"))
+            .filter_map(|b| b.get("text").and_then(|t| t.as_str()))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => return None,
+    };
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
 pub fn render(n: &Notice, lang: Lang) -> Card {
     let urgency = rules::urgency_of(n);
+    let info = read_transcript(&n.transcript_path).unwrap_or_default();
+    let status = title_for(n, urgency, lang);
+
+    let pick = |text: Option<&str>| {
+        text.map(one_line)
+            .filter(|value| !value.trim().is_empty())
+    };
+    let conversation = pick(info.ai_title.as_deref())
+        .or_else(|| pick(info.last_prompt.as_deref()))
+        .or_else(|| pick(info.last_user.as_deref()))
+        .map(|value| truncate(&value, TITLE_LIMIT))
+        .unwrap_or_else(|| status.clone());
 
     let body = if !n.message.is_empty() {
         n.message.clone()
     } else if !n.tool_summary.is_empty() && !n.tool_name.is_empty() {
         format!("{}: {}", n.tool_name, n.tool_summary)
     } else if !n.last_assistant_message.is_empty() {
-        one_line(&n.last_assistant_message)
+        n.last_assistant_message.clone()
+    } else if let Some(assistant) = info.last_assistant.as_deref() {
+        assistant.to_string()
     } else if !n.tool_name.is_empty() {
         n.tool_name.clone()
     } else {
-        read_transcript_tail(&n.transcript_path).unwrap_or_default()
+        String::new()
     };
 
     Card {
-        title: title_for(n, urgency, lang),
+        title: conversation,
         body: truncate(&body, BODY_LIMIT),
-        subtitle: subtitle_for(n),
+        subtitle: subtitle_for(n, &status),
         urgency,
         project: n.project.clone(),
     }
 }
 
-/// Read the last assistant text from a Claude Code JSONL transcript.
-///
-/// Reads only the tail, and drops the first (possibly partial) line when the
-/// file is longer than the window.
-pub fn read_transcript_tail(path: &str) -> Option<String> {
+/// Read the latest conversation metadata and messages from a Claude Code
+/// JSONL transcript. Reads only the tail, and drops the first (possibly
+/// partial) line when the file is longer than the window.
+fn read_transcript(path: &str) -> Option<TranscriptInfo> {
     if path.is_empty() {
         return None;
     }
@@ -119,34 +172,41 @@ pub fn read_transcript_tail(path: &str) -> Option<String> {
         lines.remove(0); // first line may start mid-object
     }
 
+    let mut info = TranscriptInfo::default();
     for raw in lines.iter().rev() {
-        let Ok(entry) = serde_json::from_str::<serde_json::Value>(raw) else {
+        let Ok(entry) = serde_json::from_str::<Value>(raw) else {
             continue;
         };
-        if entry.get("type").and_then(|v| v.as_str()) != Some("assistant") {
-            continue;
+        match entry.get("type").and_then(|v| v.as_str()).unwrap_or("") {
+            "ai-title" if info.ai_title.is_none() => {
+                info.ai_title = entry
+                    .get("aiTitle")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string);
+            }
+            "last-prompt" if info.last_prompt.is_none() => {
+                info.last_prompt = entry
+                    .get("lastPrompt")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string);
+            }
+            "assistant" if info.last_assistant.is_none() => {
+                info.last_assistant = entry.get("message").and_then(message_text);
+            }
+            "user" if info.last_user.is_none() => {
+                info.last_user = entry.get("message").and_then(message_text);
+            }
+            _ => {}
         }
-        let content = entry.get("message").and_then(|m| m.get("content"));
-        let extracted = match content {
-            Some(serde_json::Value::String(s)) => Some(s.clone()),
-            Some(serde_json::Value::Array(blocks)) => {
-                let joined: String = blocks
-                    .iter()
-                    .filter(|b| b.get("type").and_then(|t| t.as_str()) == Some("text"))
-                    .filter_map(|b| b.get("text").and_then(|t| t.as_str()))
-                    .collect();
-                Some(joined)
-            }
-            _ => None,
-        };
-        if let Some(t) = extracted {
-            let collapsed = one_line(&t);
-            if !collapsed.is_empty() {
-                return Some(collapsed);
-            }
+        if info.ai_title.is_some()
+            && info.last_prompt.is_some()
+            && info.last_user.is_some()
+            && info.last_assistant.is_some()
+        {
+            break;
         }
     }
-    None
+    Some(info)
 }
 
 #[cfg(test)]
@@ -206,47 +266,59 @@ mod tests {
     }
 
     #[test]
+    fn no_title_falls_back_to_status() {
+        let n = notice();
+        let c = render(&n, Lang::Zh);
+        assert_eq!(c.title, "回复完成");
+        assert_eq!(c.subtitle, "回复完成 · demo");
+    }
+
+    #[test]
     fn long_body_is_truncated() {
         let mut n = notice();
-        n.message = "x".repeat(1000);
+        n.message = "x".repeat(20_000);
         let c = render(&n, Lang::Zh);
         assert!(c.body.chars().count() <= BODY_LIMIT + 1);
         assert!(c.body.ends_with('…'));
     }
 
     #[test]
-    fn transcript_tail_finds_last_assistant_text() {
-        let dir = std::env::temp_dir().join(format!("claudepop-test-{}", std::process::id()));
+    fn transcript_prefers_ai_title_then_last_prompt() {
+        let dir = std::env::temp_dir().join(format!("claudepop-title-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.jsonl");
         let mut f = File::create(&path).unwrap();
-        // Pass JSON as an argument so no brace escaping is involved.
-        writeln!(f, "{}", r#"{"type":"user","message":{"content":"hi"}}"#).unwrap();
+        writeln!(f, "{}", r#"{"type":"user","message":{"content":"第一条"}}"#).unwrap();
         writeln!(
             f,
             "{}",
-            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"先做 A"},{"type":"tool_use","id":"x"}]}}"#
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"**完成**\n- 一\n- 二"}]}}"#
         )
         .unwrap();
-        writeln!(
-            f,
-            "{}",
-            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"全部完成\n测试通过"}]}}"#
-        )
-        .unwrap();
+        writeln!(f, "{}", r#"{"type":"last-prompt","lastPrompt":"最后一条用户输入"}"#).unwrap();
+        writeln!(f, "{}", r#"{"type":"ai-title","aiTitle":"通知窗口优化"}"#).unwrap();
         drop(f);
 
-        let got = read_transcript_tail(path.to_str().unwrap()).unwrap();
-        assert_eq!(got, "全部完成 测试通过");
+        let info = read_transcript(path.to_str().unwrap()).unwrap();
+        assert_eq!(info.ai_title.as_deref(), Some("通知窗口优化"));
+        assert_eq!(info.last_prompt.as_deref(), Some("最后一条用户输入"));
+        assert_eq!(info.last_user.as_deref(), Some("第一条"));
+        assert_eq!(info.last_assistant.as_deref(), Some("**完成**\n- 一\n- 二"));
+
+        let mut n = notice();
+        n.transcript_path = path.to_str().unwrap().to_string();
+        let c = render(&n, Lang::Zh);
+        assert_eq!(c.title, "通知窗口优化");
+        assert_eq!(c.body, "**完成**\n- 一\n- 二");
+        assert_eq!(c.subtitle, "回复完成 · demo");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn missing_transcript_is_none() {
-        let n = notice();
-        assert!(read_transcript_tail(&n.transcript_path).is_none());
-        assert!(read_transcript_tail(r"C:\nope\nope.jsonl").is_none());
+        assert!(read_transcript("").is_none());
+        assert!(read_transcript(r"C:\nope\nope.jsonl").is_none());
     }
 
     #[test]
@@ -256,7 +328,7 @@ mod tests {
         let path = dir.join("t.jsonl");
         let mut f = File::create(&path).unwrap();
         // Pad past TAIL_BYTES so the first line of the window is mid-object.
-        for _ in 0..400 {
+        for _ in 0..1200 {
             writeln!(
                 f,
                 "{}",
@@ -272,8 +344,8 @@ mod tests {
         .unwrap();
         drop(f);
 
-        let got = read_transcript_tail(path.to_str().unwrap()).unwrap();
-        assert_eq!(got, "最后一次");
+        let info = read_transcript(path.to_str().unwrap()).unwrap();
+        assert_eq!(info.last_assistant.as_deref(), Some("最后一次"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

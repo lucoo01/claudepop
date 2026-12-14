@@ -373,17 +373,17 @@ pub fn exit_if_already_running() -> bool {
 /// Tracking a separate counter in Rust invited drift; this removes it.
 #[tauri::command]
 pub fn alert_resize(app: AppHandle, height: f64) -> bool {
-    windows::resize_alert(&app, height.clamp(120.0, 560.0)).is_ok()
+    windows::resize_alert(&app, height.clamp(120.0, 720.0)).is_ok()
 }
 
 #[tauri::command]
-pub fn panel_resize(app: AppHandle, visible: usize, overflow: bool) -> bool {
+pub fn panel_resize(app: AppHandle, visible: usize, overflow: bool, height: f64) -> bool {
     if visible == 0 && !overflow {
         windows::conceal(&app, windows::Surface::Panel);
         return true;
     }
-    if let Err(e) = windows::layout_panel(&app, visible, overflow) {
-        crate::logline!("panel_resize({visible}, {overflow}) failed: {e}");
+    if let Err(e) = windows::layout_panel(&app, visible, overflow, height) {
+        crate::logline!("panel_resize({visible}, {overflow}, {height}) failed: {e}");
         return false;
     }
     true

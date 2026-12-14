@@ -63,9 +63,9 @@ static ZH: Strings = Strings {
     settings_title: "Claudepop 设置",
 
     demo_info_title: "回复完成",
-    demo_info_body: "已修复 3 处空指针，测试通过，共改动 4 个文件。",
+    demo_info_body: "已修复 **3 处空指针**，测试通过。\n\n- 改动 4 个文件\n- 新增 2 个测试\n\n```bash\ncargo test\n```",
     demo_action_title: "需要你授权",
-    demo_action_body: "Bash: git push --force origin main",
+    demo_action_body: "Bash: `git push --force origin main`\n\n> 这会覆盖远端历史，请确认。",
 };
 
 static EN: Strings = Strings {
@@ -91,9 +91,9 @@ static EN: Strings = Strings {
     settings_title: "Claudepop Settings",
 
     demo_info_title: "Reply finished",
-    demo_info_body: "Fixed 3 null-pointer issues; tests pass; 4 files changed.",
+    demo_info_body: "Fixed **3 null-pointer issues**; tests pass.\n\n- 4 files changed\n- 2 tests added\n\n```bash\ncargo test\n```",
     demo_action_title: "Permission needed",
-    demo_action_body: "Bash: git push --force origin main",
+    demo_action_body: "Bash: `git push --force origin main`\n\n> This rewrites remote history; please confirm.",
 };
 
 pub fn strings(lang: Lang) -> &'static Strings {

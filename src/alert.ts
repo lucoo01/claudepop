@@ -1,26 +1,58 @@
 /**
- * Centred alert: one blocking card for events that stop Claude.
+ * Centred alert: one card for events that need attention.
  *
- * It stays until the user decides. Escape or "忽略" dismisses; "前往处理"
- * focuses the editor window and dismisses. Hovering does not pause it because
- * it has no timer — action cards wait indefinitely.
+ * Action cards stay until the user decides. Info cards (when "centred" is the
+ * configured position) auto-dismiss after their TTL; hovering pauses that
+ * timer. Escape or a button dismisses either kind.
  */
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 import { CardView, el } from "./ipc";
+import type { UiState } from "./ui";
 
 const app = document.getElementById("app")!;
 const shell = el("div", "alert-shell");
 app.appendChild(shell);
 
 let current: CardView | null = null;
+let hintEl: HTMLElement | null = null;
+let timer: number | null = null;
+let remaining = 0;
+let startedAt = 0;
+let hovering = false;
+
+function clearTimer(): void {
+  if (timer !== null) {
+    window.clearTimeout(timer);
+    timer = null;
+  }
+}
+
+function startTimer(): void {
+  if (hovering || !current || current.urgency !== "info" || current.ttl_ms <= 0) {
+    return;
+  }
+  startedAt = Date.now();
+  timer = window.setTimeout(() => void dismiss(), remaining);
+}
+
+function pauseTimer(): void {
+  if (timer === null) return;
+  window.clearTimeout(timer);
+  timer = null;
+  remaining = Math.max(0, remaining - (Date.now() - startedAt));
+}
 
 function build(card: CardView): HTMLElement {
   const box = el("div", "alert");
   box.dataset.urgency = card.urgency;
   box.setAttribute("role", "alertdialog");
-  box.setAttribute("aria-label", `${card.title}。${card.body}`);
+  box.setAttribute(
+    "aria-label",
+    t("cardAria", { title: card.title, body: card.body }),
+  );
 
   const head = el("div", "card-head");
   head.appendChild(el("span", "dot"));
@@ -45,32 +77,50 @@ function build(card: CardView): HTMLElement {
     actions.appendChild(btn);
   }
 
-  box.append(head, body, sub, actions);
+  hintEl = el("div", "alert-hint", t("escHint"));
+  box.append(head, body, sub, actions, hintEl);
   return box;
 }
 
+function show(card: CardView): void {
+  clearTimer();
+  current = card;
+  remaining = card.ttl_ms;
+  const box = build(card);
+  shell.replaceChildren(box);
+  // Let Rust grow the window to the card's natural height; the shell keeps the
+  // card centred inside it. +24 accounts for the shell's 12px padding.
+  void invoke("alert_resize", { height: box.scrollHeight + 24 }).catch(() => {});
+  startTimer();
+}
+
 async function dismiss(): Promise<void> {
+  clearTimer();
   current = null;
   shell.replaceChildren();
   await invoke("dismiss", { id: "alert", surface: "alert" }).catch(() => {});
 }
 
+shell.addEventListener("pointerenter", () => {
+  hovering = true;
+  pauseTimer();
+});
+
+shell.addEventListener("pointerleave", () => {
+  hovering = false;
+  startTimer();
+});
+
 /** Resolves once every event listener is attached; the daemon waits for this
  * before emitting. */
 export const ready: Promise<void> = Promise.all([
-  listen<CardView>("card", (event) => {
-    current = event.payload;
-    shell.replaceChildren(build(event.payload));
-    // Focus the primary action so the dialog is keyboard-reachable. This window
-    // is focusable(false) until the user interacts, so this is a no-op unless
-    // the daemon enabled focus for this surface.
-    const primary = shell.querySelector<HTMLButtonElement>(".btn.primary");
-    primary?.focus({ preventScroll: true });
-  }),
+  listen<CardView>("card", (event) => show(event.payload)),
   // Same session + kind again: re-render in place rather than stacking.
-  listen<{ id: string; card: CardView }>("replace", (event) => {
-    current = event.payload.card;
-    shell.replaceChildren(build(event.payload.card));
+  listen<{ id: string; card: CardView }>("replace", (event) =>
+    show(event.payload.card),
+  ),
+  listen<UiState>("config-changed", () => {
+    if (hintEl) hintEl.textContent = t("escHint");
   }),
 ]).then(() => undefined);
 

@@ -1,0 +1,31 @@
+/** Runtime UI state shared by the three views. */
+
+export interface UiState {
+  theme: string;
+  lang: string;
+  max_visible: number;
+  version: string;
+}
+
+let state: UiState = {
+  theme: "system",
+  lang: "zh",
+  max_visible: 4,
+  version: "",
+};
+
+export function setUi(next: UiState): void {
+  state = next;
+}
+
+export function ui(): UiState {
+  return state;
+}
+
+export function maxVisible(): number {
+  return state.max_visible;
+}
+
+export function setMaxVisible(value: number): void {
+  state.max_visible = value;
+}

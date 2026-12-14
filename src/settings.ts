@@ -4,23 +4,60 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 import { el } from "./ipc";
+import { applyTheme } from "./theme";
+import type { UiState } from "./ui";
 
 /** Mirror of config.rs::Config. */
 interface Config {
   info_position: string;
   action_center: boolean;
+  theme: string;
+  locale: string;
   respect_shell_state: boolean;
   foreground_delay_ms: number;
   muted_projects: string[];
   paused_until_ms: number;
   sound: boolean;
   idle_teardown_minutes: number;
+  info_ttl_ms: number;
+  max_visible: number;
+  panel_corner: string;
+  quiet_hours_enabled: boolean;
+  quiet_start: string;
+  quiet_end: string;
 }
 
 const app = document.getElementById("app")!;
 const root = el("div", "settings");
 app.appendChild(root);
+
+let statusEl: HTMLElement | null = null;
+let statusTimer: number | null = null;
+
+function showStatus(text: string, error: boolean): void {
+  if (!statusEl) return;
+  statusEl.textContent = text;
+  statusEl.classList.toggle("error", error);
+  statusEl.classList.add("visible");
+  if (statusTimer !== null) window.clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(
+    () => statusEl?.classList.remove("visible"),
+    1800,
+  );
+}
+
+async function save(cfg: Config): Promise<boolean> {
+  try {
+    await invoke("save_config", { config: cfg });
+    showStatus(t("saved"), false);
+    return true;
+  } catch (e) {
+    showStatus(t("saveFailed", { error: String(e) }), true);
+    return false;
+  }
+}
 
 function row(label: string, hint: string, control: HTMLElement): HTMLElement {
   const wrap = el("div", "row");
@@ -31,7 +68,16 @@ function row(label: string, hint: string, control: HTMLElement): HTMLElement {
   return wrap;
 }
 
-function checkbox(checked: boolean, onChange: (v: boolean) => void): HTMLElement {
+function section(title: string): HTMLElement {
+  const box = el("section", "section");
+  box.appendChild(el("h2", "section-title", title));
+  return box;
+}
+
+function checkbox(
+  checked: boolean,
+  onChange: (v: boolean) => void,
+): HTMLInputElement {
   const input = el("input");
   input.type = "checkbox";
   input.checked = checked;
@@ -43,7 +89,7 @@ function select(
   options: Array<[string, string]>,
   value: string,
   onChange: (v: string) => void,
-): HTMLElement {
+): HTMLSelectElement {
   const sel = el("select");
   for (const [optValue, label] of options) {
     const opt = el("option", undefined, label);
@@ -61,7 +107,7 @@ function number(
   max: number,
   step: number,
   onChange: (v: number) => void,
-): HTMLElement {
+): HTMLInputElement {
   const input = el("input");
   input.type = "number";
   input.value = String(value);
@@ -70,9 +116,352 @@ function number(
   input.step = String(step);
   input.addEventListener("change", () => {
     const n = Number(input.value);
-    if (Number.isFinite(n)) onChange(n);
+    if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
   });
   return input;
+}
+
+function textInput(placeholder: string): HTMLInputElement {
+  const input = el("input");
+  input.type = "text";
+  input.placeholder = placeholder;
+  return input;
+}
+
+function timeInput(value: string, onChange: (v: string) => void): HTMLInputElement {
+  const input = el("input");
+  input.type = "time";
+  input.value = value;
+  input.addEventListener("change", () => onChange(input.value));
+  return input;
+}
+
+function button(label: string, className = "btn"): HTMLButtonElement {
+  return el("button", className, label);
+}
+
+function renderHeader(cfg: Config): void {
+  const head = el("div", "settings-head");
+  head.appendChild(el("h1", undefined, t("settingsTitle")));
+  head.appendChild(el("p", "hint", t("settingsSubtitle")));
+  const state = el("span", "save-state");
+  statusEl = state;
+  head.appendChild(state);
+
+  if (cfg.paused_until_ms > Date.now()) {
+    head.appendChild(
+      el(
+        "p",
+        "pause-note",
+        t("pausedUntil", {
+          time: new Date(cfg.paused_until_ms).toLocaleString(),
+        }),
+      ),
+    );
+  }
+  root.appendChild(head);
+}
+
+function renderAppearance(cfg: Config): void {
+  const box = section(t("sectionAppearance"));
+  box.appendChild(
+    row(
+      t("themeLabel"),
+      t("themeHint"),
+      select(
+        [
+          ["system", t("themeSystem")],
+          ["light", t("themeLight")],
+          ["dark", t("themeDark")],
+        ],
+        cfg.theme,
+        (v) => {
+          cfg.theme = v;
+          applyTheme(v);
+          void save(cfg);
+        },
+      ),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("localeLabel"),
+      t("localeHint"),
+      select(
+        [
+          ["system", t("localeSystem")],
+          ["zh-CN", t("localeZh")],
+          ["en-US", t("localeEn")],
+        ],
+        cfg.locale,
+        (v) => {
+          cfg.locale = v;
+          void save(cfg).then((ok) => {
+            if (ok) location.reload();
+          });
+        },
+      ),
+    ),
+  );
+  root.appendChild(box);
+}
+
+function renderNotifications(cfg: Config): void {
+  const box = section(t("sectionNotifications"));
+  box.appendChild(
+    row(
+      t("infoPositionLabel"),
+      t("infoPositionHint"),
+      select(
+        [
+          ["corner", t("infoCorner")],
+          ["center", t("infoCenter")],
+        ],
+        cfg.info_position,
+        (v) => {
+          cfg.info_position = v;
+          void save(cfg);
+        },
+      ),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("actionCenterLabel"),
+      t("actionCenterHint"),
+      checkbox(cfg.action_center, (v) => {
+        cfg.action_center = v;
+        void save(cfg);
+      }),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("infoTtlLabel"),
+      t("infoTtlHint"),
+      number(Math.round(cfg.info_ttl_ms / 1000), 2, 30, 1, (v) => {
+        cfg.info_ttl_ms = v * 1000;
+        void save(cfg);
+      }),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("maxVisibleLabel"),
+      t("maxVisibleHint"),
+      number(cfg.max_visible, 1, 6, 1, (v) => {
+        cfg.max_visible = v;
+        void save(cfg);
+      }),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("soundLabel"),
+      t("soundHint"),
+      checkbox(cfg.sound, (v) => {
+        cfg.sound = v;
+        void save(cfg);
+      }),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("foregroundDelayLabel"),
+      t("foregroundDelayHint"),
+      number(cfg.foreground_delay_ms, 0, 10000, 500, (v) => {
+        cfg.foreground_delay_ms = v;
+        void save(cfg);
+      }),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("idleTeardownLabel"),
+      t("idleTeardownHint"),
+      number(cfg.idle_teardown_minutes, 0, 240, 5, (v) => {
+        cfg.idle_teardown_minutes = v;
+        void save(cfg);
+      }),
+    ),
+  );
+  root.appendChild(box);
+}
+
+function renderPosition(cfg: Config): void {
+  const box = section(t("sectionPosition"));
+  box.appendChild(
+    row(
+      t("panelCornerLabel"),
+      t("panelCornerHint"),
+      select(
+        [
+          ["bottom-right", t("cornerBottomRight")],
+          ["top-right", t("cornerTopRight")],
+          ["bottom-left", t("cornerBottomLeft")],
+          ["top-left", t("cornerTopLeft")],
+        ],
+        cfg.panel_corner,
+        (v) => {
+          cfg.panel_corner = v;
+          void save(cfg);
+        },
+      ),
+    ),
+  );
+  box.appendChild(
+    row(
+      t("respectShellLabel"),
+      t("respectShellHint"),
+      checkbox(cfg.respect_shell_state, (v) => {
+        cfg.respect_shell_state = v;
+        void save(cfg);
+      }),
+    ),
+  );
+
+  const start = timeInput(cfg.quiet_start, (v) => {
+    cfg.quiet_start = v;
+    void save(cfg);
+  });
+  const end = timeInput(cfg.quiet_end, (v) => {
+    cfg.quiet_end = v;
+    void save(cfg);
+  });
+  start.disabled = !cfg.quiet_hours_enabled;
+  end.disabled = !cfg.quiet_hours_enabled;
+
+  const quietToggle = checkbox(cfg.quiet_hours_enabled, (v) => {
+    cfg.quiet_hours_enabled = v;
+    start.disabled = !v;
+    end.disabled = !v;
+    void save(cfg);
+  });
+  box.appendChild(
+    row(t("quietHoursLabel"), t("quietHoursHint"), quietToggle),
+  );
+
+  const times = el("div", "time-row");
+  times.append(
+    el("span", "hint", t("quietStart")),
+    start,
+    el("span", "hint", t("quietEnd")),
+    end,
+  );
+  box.appendChild(times);
+
+  const muted = el("div", "block");
+  const head = el("div", "block-head");
+  head.append(
+    el("span", undefined, t("mutedLabel")),
+    el("small", undefined, t("mutedHint")),
+  );
+  const chips = el("div", "chips");
+
+  const renderMuted = (): void => {
+    chips.replaceChildren();
+    if (cfg.muted_projects.length === 0) {
+      chips.appendChild(el("span", "hint", t("mutedEmpty")));
+      return;
+    }
+    for (const project of cfg.muted_projects) {
+      const chip = el("span", "chip");
+      chip.appendChild(el("span", undefined, project));
+      const remove = el("button", "chip-remove", "✕");
+      remove.title = t("muteRemove");
+      remove.setAttribute("aria-label", t("muteRemove"));
+      remove.addEventListener("click", () => {
+        cfg.muted_projects = cfg.muted_projects.filter((p) => p !== project);
+        renderMuted();
+        void save(cfg);
+      });
+      chip.appendChild(remove);
+      chips.appendChild(chip);
+    }
+  };
+  renderMuted();
+
+  const input = textInput(t("mutePlaceholder"));
+  const add = button(t("muteAdd"), "btn ghost");
+  const addProject = (): void => {
+    const value = input.value.trim();
+    if (!value) return;
+    const exists = cfg.muted_projects.some(
+      (p) => p.toLowerCase() === value.toLowerCase(),
+    );
+    if (!exists) {
+      cfg.muted_projects.push(value);
+      renderMuted();
+      void save(cfg);
+    }
+    input.value = "";
+  };
+  add.addEventListener("click", addProject);
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") addProject();
+  });
+
+  const addRow = el("div", "mute-add");
+  addRow.append(input, add);
+  muted.append(head, chips, addRow);
+  box.appendChild(muted);
+
+  root.appendChild(box);
+}
+
+function renderSystem(ui: UiState, autostart: boolean): void {
+  const box = section(t("sectionSystem"));
+
+  const toggle = checkbox(autostart, (v) => {
+    void invoke("set_autostart", { enabled: v })
+      .then(() => showStatus(t("saved"), false))
+      .catch((e) => {
+        toggle.checked = !v;
+        showStatus(t("autostartFailed", { error: String(e) }), true);
+      });
+  });
+  box.appendChild(
+    row(t("autostartLabel"), t("autostartHint"), toggle),
+  );
+
+  const reset = button(t("resetButton"), "btn danger");
+  const confirm = el("div", "confirm");
+  confirm.appendChild(el("span", undefined, t("resetConfirmText")));
+  const yes = button(t("resetConfirmYes"), "btn danger");
+  const cancel = button(t("resetCancel"), "btn ghost");
+  confirm.append(yes, cancel);
+  confirm.style.display = "none";
+
+  reset.addEventListener("click", () => {
+    confirm.style.display = "flex";
+  });
+  cancel.addEventListener("click", () => {
+    confirm.style.display = "none";
+  });
+  yes.addEventListener("click", () => {
+    void invoke("reset_config")
+      .then(() => location.reload())
+      .catch((e) => showStatus(String(e), true));
+  });
+
+  const resetRow = el("div", "block");
+  const resetHead = el("div", "block-head");
+  resetHead.append(
+    el("span", undefined, t("resetLabel")),
+    el("small", undefined, t("resetHint")),
+  );
+  resetRow.append(resetHead, reset, confirm);
+  box.appendChild(resetRow);
+
+  const about = el("div", "about");
+  about.append(
+    el("div", undefined, t("aboutVersion", { version: ui.version })),
+    el("div", "hint", t("aboutRepo")),
+    el("div", "hint", t("aboutLicense")),
+  );
+  box.appendChild(about);
+
+  root.appendChild(box);
 }
 
 async function main(): Promise<void> {
@@ -80,110 +469,22 @@ async function main(): Promise<void> {
   try {
     cfg = await invoke<Config>("get_config");
   } catch (e) {
-    root.appendChild(el("p", "hint", `无法读取配置：${String(e)}`));
+    root.appendChild(el("p", "hint", t("loadFailed", { error: String(e) })));
     return;
   }
+  const ui = await invoke<UiState>("get_ui").catch(() => ({
+    theme: cfg.theme,
+    lang: "zh",
+    max_visible: cfg.max_visible,
+    version: "",
+  }));
+  const autostart = await invoke<boolean>("get_autostart").catch(() => false);
 
-  const save = async (): Promise<void> => {
-    // Config::save reads the whole file, so we persist through a tiny command.
-    await invoke("save_config", { config: cfg }).catch((e) =>
-      console.error("save failed", e),
-    );
-  };
-
-  root.appendChild(el("h1", undefined, "Claudepop 设置"));
-  root.appendChild(
-    el(
-      "p",
-      "hint",
-      "通知行为、位置与勿扰规则。修改后立即生效，无需重启。",
-    ),
-  );
-
-  root.appendChild(
-    row(
-      "完成通知位置",
-      "info 级卡片（回复完成）出现的位置",
-      select(
-        [
-          ["corner", "屏幕角落"],
-          ["center", "屏幕中央"],
-        ],
-        cfg.info_position,
-        (v) => {
-          cfg.info_position = v;
-          void save();
-        },
-      ),
-    ),
-  );
-
-  root.appendChild(
-    row(
-      "需要你处理时居中显示",
-      "授权请求、等待输入等阻塞事件使用大卡片",
-      checkbox(cfg.action_center, (v) => {
-        cfg.action_center = v;
-        void save();
-      }),
-    ),
-  );
-
-  root.appendChild(
-    row(
-      "尊重全屏与勿扰",
-      "全屏应用、演示模式、专注助手开启时不弹窗，改为稍后合并",
-      checkbox(cfg.respect_shell_state, (v) => {
-        cfg.respect_shell_state = v;
-        void save();
-      }),
-    ),
-  );
-
-  root.appendChild(
-    row(
-      "项目已在前台时的延迟（毫秒）",
-      "你正盯着这个项目时不立即打扰",
-      number(cfg.foreground_delay_ms, 0, 10000, 500, (v) => {
-        cfg.foreground_delay_ms = v;
-        void save();
-      }),
-    ),
-  );
-
-  root.appendChild(
-    row(
-      "操作类通知播放提示音",
-      "仅“需要你处理”的卡片发声",
-      checkbox(cfg.sound, (v) => {
-        cfg.sound = v;
-        void save();
-      }),
-    ),
-  );
-
-  root.appendChild(
-    row(
-      "闲置后回收界面（分钟，0 = 不回收）",
-      "长时间无通知时销毁 WebView，降低内存占用",
-      number(cfg.idle_teardown_minutes, 0, 240, 5, (v) => {
-        cfg.idle_teardown_minutes = v;
-        void save();
-      }),
-    ),
-  );
-
-  const status = el("p", "hint");
-  status.textContent = cfg.paused_until_ms
-    ? `通知已暂停至 ${new Date(cfg.paused_until_ms).toLocaleString()}`
-    : "通知正常";
-  root.appendChild(status);
-
-  if (cfg.muted_projects.length > 0) {
-    root.appendChild(
-      row("已静音的项目", cfg.muted_projects.join("、"), el("span", "hint", "")),
-    );
-  }
+  renderHeader(cfg);
+  renderAppearance(cfg);
+  renderNotifications(cfg);
+  renderPosition(cfg);
+  renderSystem(ui, autostart);
 }
 
 void main();

@@ -9,7 +9,9 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { CardView, MAX_VISIBLE, el } from "./ipc";
+import { t } from "./i18n";
+import { CardView, el } from "./ipc";
+import { maxVisible, setMaxVisible, type UiState } from "./ui";
 
 interface Entry {
   card: CardView;
@@ -69,15 +71,15 @@ function buildCard(card: CardView): HTMLElement {
   node.dataset.id = card.id;
   node.tabIndex = 0;
   node.setAttribute("role", "button");
-  node.setAttribute("aria-label", `${card.title}。${card.body}`);
+  node.setAttribute("aria-label", t("cardAria", { title: card.title, body: card.body }));
 
   const head = el("div", "card-head");
   head.appendChild(el("span", "dot"));
   head.appendChild(el("span", "card-title", card.title));
 
   const close = el("button", "card-close", "✕");
-  close.title = "关闭";
-  close.setAttribute("aria-label", "关闭通知");
+  close.title = t("close");
+  close.setAttribute("aria-label", t("closeAria"));
   close.addEventListener("click", (ev) => {
     ev.stopPropagation();
     void dismiss(card.id);
@@ -186,8 +188,8 @@ function renderOverflow(): void {
   }
   // The window is sized for MAX_VISIBLE cards, so expanding is not possible;
   // the folded cards are older ones that were pushed out by newer arrivals.
-  overflowNode.textContent = `清除 ${hidden} 条较早通知`;
-  overflowNode.title = "这些通知已被更新的通知挤出，点击全部关闭";
+  overflowNode.textContent = t("clearOlder", { n: hidden });
+  overflowNode.title = t("clearOlderTitle");
 }
 
 /** Drop every folded card and tell the daemon, so its count matches. */
@@ -200,6 +202,19 @@ function clearCollapsed(): void {
   syncGeometry();
 }
 
+/** Move the oldest visible card into the folded list. Returns false when empty. */
+function evictOldest(): boolean {
+  const oldest = entries.shift();
+  if (!oldest) return false;
+  if (oldest.timer !== null) window.clearTimeout(oldest.timer);
+  oldest.node.remove();
+  collapsed.push(oldest.card);
+  void invoke("dismiss", { id: oldest.card.id, surface: "panel" }).catch(
+    () => {},
+  );
+  return true;
+}
+
 function addCard(card: CardView): void {
   stack.classList.remove("empty");
 
@@ -208,16 +223,7 @@ function addCard(card: CardView): void {
   // see the notification that just happened, which defeats the purpose.
   // Evicted cards move to the folded list; their dedupe entry is dropped so a
   // later notice for the same session+kind renders fresh.
-  while (entries.length >= MAX_VISIBLE) {
-    const oldest = entries.shift();
-    if (!oldest) break;
-    if (oldest.timer !== null) window.clearTimeout(oldest.timer);
-    oldest.node.remove();
-    collapsed.push(oldest.card);
-    void invoke("dismiss", { id: oldest.card.id, surface: "panel" }).catch(
-      () => {},
-    );
-  }
+  while (entries.length >= maxVisible() && evictOldest()) {}
 
   pushEntry(card);
   renderOverflow();
@@ -251,6 +257,25 @@ export const ready: Promise<void> = Promise.all([
     entry.node.replaceWith(fresh);
     entry.node = fresh;
     startTimer(entry);
+  }),
+  listen<UiState>("config-changed", (event) => {
+    setMaxVisible(event.payload.max_visible);
+    while (entries.length > maxVisible() && evictOldest()) {}
+    // Re-localise existing chrome; card titles come from Rust and update on the
+    // next notice.
+    for (const entry of entries) {
+      const close = entry.node.querySelector<HTMLButtonElement>(".card-close");
+      if (close) {
+        close.title = t("close");
+        close.setAttribute("aria-label", t("closeAria"));
+      }
+      entry.node.setAttribute(
+        "aria-label",
+        t("cardAria", { title: entry.card.title, body: entry.card.body }),
+      );
+    }
+    renderOverflow();
+    syncGeometry();
   }),
 ]).then(() => undefined);
 

@@ -17,6 +17,9 @@ use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
 };
 
+use crate::config::Config;
+use crate::i18n::{self, Lang};
+
 /// Logical size of one card, in CSS pixels. The webview renders at this size;
 /// the window is grown to fit the stack.
 pub const CARD_WIDTH: f64 = 360.0;
@@ -44,6 +47,8 @@ pub fn surface_label(surface: Surface) -> &'static str {
 /// Tauri state: what each surface is currently showing.
 pub struct Surfaces {
     pub panel_count: Mutex<usize>,
+    /// Epoch-millis of the last notice, for idle WebView teardown.
+    pub last_activity_ms: std::sync::atomic::AtomicU64,
     /// dedupe key → id of the card currently representing it, per surface.
     pub keys: Mutex<std::collections::HashMap<String, String>>,
     /// Cards emitted before the webview registered its listener. Emitting into
@@ -56,10 +61,24 @@ impl Default for Surfaces {
     fn default() -> Self {
         Self {
             panel_count: Mutex::new(0),
+            last_activity_ms: std::sync::atomic::AtomicU64::new(0),
             keys: Mutex::new(std::collections::HashMap::new()),
             backlog: Mutex::new(Vec::new()),
         }
     }
+}
+
+/// URL for a view, carrying the values the frontend needs before its first
+/// paint. `get_ui`/`config-changed` supply the authoritative values later.
+fn ui_url(view: &str) -> String {
+    let config = Config::load();
+    let lang = Lang::from_config(&config);
+    format!(
+        "index.html?view={view}&theme={}&lang={}&max_visible={}",
+        config.theme,
+        lang.code(),
+        config.max_visible
+    )
 }
 
 fn base_builder<'a>(
@@ -95,7 +114,8 @@ fn ensure_panel(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window("panel").is_some() {
         return Ok(());
     }
-    let win = base_builder(app, "panel", "index.html?view=panel")?.build()?;
+    let url = ui_url("panel");
+    let win = base_builder(app, "panel", &url)?.build()?;
     win.set_ignore_cursor_events(false)?;
     apply_no_activate(&win);
     // The window is created visible(false); it is shown once the frontend says
@@ -107,7 +127,8 @@ fn ensure_alert(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window("alert").is_some() {
         return Ok(());
     }
-    let win = base_builder(app, "alert", "index.html?view=alert")?.build()?;
+    let url = ui_url("alert");
+    let win = base_builder(app, "alert", &url)?.build()?;
     win.set_ignore_cursor_events(false)?;
     apply_no_activate(&win);
     Ok(())
@@ -146,8 +167,19 @@ pub fn layout_panel(app: &AppHandle, visible: usize, overflow: bool) -> tauri::R
         let screen = monitor.size();
         let origin = monitor.position();
         let margin = (EDGE_MARGIN * scale).round() as i32;
-        let x = origin.x + screen.width as i32 - width_px as i32 - margin;
-        let y = origin.y + screen.height as i32 - height_px as i32 - margin;
+        let corner = Config::load().panel_corner;
+        let right = corner.ends_with("right");
+        let bottom = corner.starts_with("bottom");
+        let x = if right {
+            origin.x + screen.width as i32 - width_px as i32 - margin
+        } else {
+            origin.x + margin
+        };
+        let y = if bottom {
+            origin.y + screen.height as i32 - height_px as i32 - margin
+        } else {
+            origin.y + margin
+        };
         win.set_position(PhysicalPosition::new(x, y))?;
     }
     Ok(())
@@ -155,12 +187,19 @@ pub fn layout_panel(app: &AppHandle, visible: usize, overflow: bool) -> tauri::R
 
 /// Centre the alert card on its monitor.
 pub fn layout_alert(app: &AppHandle) -> tauri::Result<()> {
+    resize_alert(app, CARD_HEIGHT * 1.6)
+}
+
+/// Grow the alert window to the card's measured height and keep it centred.
+/// The frontend measures after rendering, so long bodies and action buttons
+/// are never clipped.
+pub fn resize_alert(app: &AppHandle, height: f64) -> tauri::Result<()> {
     let Some(win) = app.get_webview_window("alert") else {
         return Ok(());
     };
     let scale = win.scale_factor().unwrap_or(1.0);
     let width_px = (CARD_WIDTH * scale).round() as u32;
-    let height_px = (CARD_HEIGHT * 1.6 * scale).round() as u32;
+    let height_px = (height * scale).round() as u32;
     win.set_size(PhysicalSize::new(width_px, height_px))?;
 
     if let Some(monitor) = win.current_monitor().ok().flatten() {
@@ -230,9 +269,11 @@ pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
         let _ = w.set_focus();
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
-        .title("Claudepop 设置")
-        .inner_size(720.0, 620.0)
+    let url = ui_url("settings");
+    let config = Config::load();
+    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
+        .title(i18n::strings(Lang::from_config(&config)).settings_title)
+        .inner_size(760.0, 720.0)
         .min_inner_size(560.0, 480.0)
         .resizable(true)
         .build()?;

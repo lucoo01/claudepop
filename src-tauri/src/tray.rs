@@ -4,27 +4,36 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::AppHandle;
 
+use crate::config::Config;
+use crate::i18n::{self, Lang};
+
+fn menu_for(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<tauri::Wry>> {
+    let s = i18n::strings(lang);
+    let open = MenuItem::with_id(app, "open_settings", s.tray_settings, true, None::<&str>)?;
+    let demo = MenuItem::with_id(app, "demo", s.tray_demo, true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", s.tray_pause, true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", s.tray_resume, true, None::<&str>)?;
+    let flush = MenuItem::with_id(app, "flush", s.tray_flush, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", s.tray_quit, true, None::<&str>)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+
+    Menu::with_items(
+        app,
+        &[&demo, &flush, &sep1, &open, &pause, &resume, &sep2, &quit],
+    )
+}
+
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
     if app.tray_by_id("main").is_some() {
         return Ok(());
     }
 
-    let open = MenuItem::with_id(app, "open_settings", "设置…", true, None::<&str>)?;
-    let demo = MenuItem::with_id(app, "demo", "预览卡片", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "暂停通知 1 小时", true, None::<&str>)?;
-    let resume = MenuItem::with_id(app, "resume", "恢复通知", true, None::<&str>)?;
-    let flush = MenuItem::with_id(app, "flush", "显示待处理", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let sep1 = PredefinedMenuItem::separator(app)?;
-    let sep2 = PredefinedMenuItem::separator(app)?;
-
-    let menu = Menu::with_items(
-        app,
-        &[&demo, &flush, &sep1, &open, &pause, &resume, &sep2, &quit],
-    )?;
+    let lang = Lang::from_config(&Config::load());
+    let menu = menu_for(app, lang)?;
 
     TrayIconBuilder::with_id("main")
-        .tooltip("Claudepop — Claude Code 通知")
+        .tooltip(i18n::strings(lang).tray_tooltip)
         .icon(app.default_window_icon().cloned().ok_or_else(|| {
             tauri::Error::from(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
@@ -43,7 +52,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
                 eprintln!("claudepop: flushed {n} pending");
             }
             "pause" => {
-                let mut cfg = crate::config::Config::load();
+                let mut cfg = Config::load();
                 let now = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_millis() as u64)
@@ -52,7 +61,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
                 let _ = cfg.save();
             }
             "resume" => {
-                let mut cfg = crate::config::Config::load();
+                let mut cfg = Config::load();
                 cfg.paused_until_ms = 0;
                 let _ = cfg.save();
             }
@@ -63,5 +72,17 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
 
+    Ok(())
+}
+
+/// Rebuild the menu after a language change. The tray IDs stay the same, so
+/// handlers keep working.
+pub fn refresh(app: &AppHandle) -> tauri::Result<()> {
+    let Some(tray) = app.tray_by_id("main") else {
+        return Ok(());
+    };
+    let lang = Lang::from_config(&Config::load());
+    tray.set_menu(Some(menu_for(app, lang)?))?;
+    tray.set_tooltip(Some(i18n::strings(lang).tray_tooltip))?;
     Ok(())
 }

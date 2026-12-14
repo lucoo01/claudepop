@@ -45,12 +45,30 @@ extern "system" {
         lparam: isize,
     ) -> i32;
     fn GetClassNameW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
+    fn MessageBeep(utype: u32) -> i32;
 }
 
 #[link(name = "kernel32")]
 extern "system" {
     fn GetTickCount64() -> u64;
+    fn GetLocalTime(time: *mut SystemTime);
 }
+
+#[repr(C)]
+#[derive(Default)]
+struct SystemTime {
+    year: u16,
+    month: u16,
+    day_of_week: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    milliseconds: u16,
+}
+
+/// `MB_ICONASTERISK`: the neutral system notification sound.
+const MB_ICONASTERISK: u32 = 0x0000_0040;
 
 #[repr(C)]
 #[derive(Default)]
@@ -105,6 +123,23 @@ impl Platform for WindowsPlatform {
         // correctly even across the 49-day rollover.
         let elapsed_ms = now.wrapping_sub(info.dw_time);
         (elapsed_ms / 1000) as u64
+    }
+
+    fn local_minutes(&self) -> Option<u32> {
+        let mut now = SystemTime::default();
+        // SAFETY: out-param is a valid stack slot.
+        unsafe { GetLocalTime(&mut now) };
+        if now.hour > 23 || now.minute > 59 {
+            return None;
+        }
+        Some(now.hour as u32 * 60 + now.minute as u32)
+    }
+
+    fn beep(&self) {
+        // SAFETY: no pointers, best-effort system sound.
+        unsafe {
+            MessageBeep(MB_ICONASTERISK);
+        }
     }
 
     fn is_project_foreground(&self, cwd: &str) -> bool {

@@ -7,14 +7,16 @@
 //! back via `dismiss`. That keeps the daemon from accumulating a timer per card
 //! and keeps dismissal logic where the animation lives.
 
+use std::sync::atomic::Ordering;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::config::Config;
 use crate::enrich::Card;
+use crate::i18n::{self, Lang};
 use crate::payload::Notice;
 use crate::platform;
 use crate::rules::{self, Decision, Env, Urgency};
@@ -57,26 +59,34 @@ fn build_env(config: &Config, notice: &Notice) -> Env {
         idle_secs: plat.idle_secs(),
         muted_project: config.is_muted(&notice.project),
         paused_until_ms: config.paused_until_ms,
+        quiet_hours: config.in_quiet_hours(plat.local_minutes()),
+        info_center: config.info_position == "center",
+        action_center: config.action_center,
+        foreground_delay_ms: config.foreground_delay_ms,
         now_ms: now_ms(),
     }
 }
 
-fn to_view(notice: &Notice, card: Card) -> CardView {
+fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView {
+    let strings = i18n::strings(lang);
     let actions = match card.urgency {
         Urgency::Action => vec![
             Action {
                 id: "focus".to_string(),
-                label: "前往处理".to_string(),
+                label: strings.action_focus.to_string(),
             },
             Action {
                 id: "dismiss".to_string(),
-                label: "忽略".to_string(),
+                label: strings.action_dismiss.to_string(),
             },
         ],
-        Urgency::Info => vec![Action {
-            id: "focus".to_string(),
-            label: "打开".to_string(),
-        }],
+        // The panel card is itself clickable; a separate "open" button never
+        // rendered and only added noise to the wire payload.
+        Urgency::Info => Vec::new(),
+    };
+    let ttl_ms = match card.urgency {
+        Urgency::Info => config.info_ttl_ms,
+        Urgency::Action => rules::ACTION_TTL_MS,
     };
     CardView {
         id: notice.id.clone(),
@@ -86,7 +96,7 @@ fn to_view(notice: &Notice, card: Card) -> CardView {
         urgency: card.urgency.as_str().to_string(),
         project: card.project,
         cwd: notice.cwd.clone(),
-        ttl_ms: rules::timeout_ms(card.urgency),
+        ttl_ms,
         actions,
     }
 }
@@ -98,8 +108,12 @@ pub struct Pending(pub Mutex<Vec<CardView>>);
 /// exited by the time a card is rendered (see `pipe::serve`).
 pub fn handle_notice(app: &AppHandle, notice: Notice) {
     let config = Config::load();
+    let lang = Lang::from_config(&config);
     let env = build_env(&config, &notice);
     let decision = rules::decide(&notice, &env);
+    app.state::<windows::Surfaces>()
+        .last_activity_ms
+        .store(now_ms(), Ordering::Relaxed);
     crate::logline!(
         "notice event={} nt={} project={} urgency={:?} -> {:?} (fg={} idle={}s suppressed={})",
         notice.event,
@@ -115,7 +129,12 @@ pub fn handle_notice(app: &AppHandle, notice: Notice) {
     match decision {
         Decision::Drop => {}
         Decision::Defer => {
-            let card = to_view(&notice, crate::enrich::render(&notice));
+            let card = to_view(
+                &notice,
+                crate::enrich::render(&notice, lang),
+                &config,
+                lang,
+            );
             let pending = app.state::<Pending>();
             let mut q = pending.0.lock().unwrap_or_else(|p| p.into_inner());
             // Bound the queue: a week of fullscreen must not eat memory.
@@ -124,7 +143,12 @@ pub fn handle_notice(app: &AppHandle, notice: Notice) {
             }
         }
         decision => {
-            let card = to_view(&notice, crate::enrich::render(&notice));
+            let card = to_view(
+                &notice,
+                crate::enrich::render(&notice, lang),
+                &config,
+                lang,
+            );
             let surface = match decision {
                 Decision::ShowCenter => windows::Surface::Alert,
                 _ => windows::Surface::Panel,
@@ -142,7 +166,13 @@ pub fn handle_notice(app: &AppHandle, notice: Notice) {
 
             match previous {
                 Some(old_id) => replace(app, surface, &old_id, card),
-                None => show(app, surface, card),
+                None => {
+                    // Beep only for a new card, not for an in-place update.
+                    if card.urgency == "action" && config.sound {
+                        platform::current().beep();
+                    }
+                    show(app, surface, card);
+                }
             }
         }
     }
@@ -233,7 +263,72 @@ pub fn run(app: AppHandle) -> anyhow::Result<()> {
         }
     });
 
+    spawn_maintenance(app.clone());
+
     Ok(())
+}
+
+/// Once a minute: flush deferred cards when the shell is quiet again, and tear
+/// down hidden WebViews after the configured idle period.
+fn spawn_maintenance(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(60));
+
+        let config = Config::load();
+        let now = now_ms();
+        let plat = platform::current();
+        let quiet = config.in_quiet_hours(plat.local_minutes());
+        let suppressed =
+            config.respect_shell_state && (plat.shell_suppressed() || plat.focus_assist());
+        let paused = now < config.paused_until_ms;
+
+        // The user asked not to be interrupted; keep cards queued.
+        if !quiet && !suppressed && !paused {
+            let _ = flush_pending(app.clone());
+        }
+
+        if config.idle_teardown_minutes > 0 {
+            let state = app.state::<windows::Surfaces>();
+            let last = state.last_activity_ms.load(Ordering::Relaxed);
+            let idle_ms = now.saturating_sub(last);
+            if idle_ms >= config.idle_teardown_minutes.saturating_mul(60_000) {
+                teardown_idle_windows(&app);
+            }
+        }
+    });
+}
+
+fn teardown_idle_windows(app: &AppHandle) {
+    // A window can be hidden while still holding queued cards (created but its
+    // frontend has not called `frontend_ready` yet). Closing it would drop
+    // them, so wait until there is nothing in flight.
+    {
+        let state = app.state::<windows::Surfaces>();
+        let backlog = state.backlog.lock().unwrap_or_else(|p| p.into_inner());
+        if !backlog.is_empty() {
+            return;
+        }
+    }
+
+    let mut closed = 0;
+    for label in ["panel", "alert"] {
+        if let Some(window) = app.get_webview_window(label) {
+            // Never close a surface that is currently showing a card.
+            if !window.is_visible().unwrap_or(true) {
+                if window.close().is_ok() {
+                    closed += 1;
+                }
+            }
+        }
+    }
+
+    if closed > 0 {
+        let state = app.state::<windows::Surfaces>();
+        *state.panel_count.lock().unwrap_or_else(|p| p.into_inner()) = 0;
+        state.keys.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        state.last_activity_ms.store(now_ms(), Ordering::Relaxed);
+        crate::logline!("idle teardown closed {closed} hidden webview(s)");
+    }
 }
 
 /// Deliver a card to whatever daemon is already running, via the pipe.
@@ -257,6 +352,11 @@ pub fn exit_if_already_running() -> bool {
 /// knows how many cards are actually rendered (it evicts, folds and expires
 /// them). Rust just applies the requested height and hides the surface at zero.
 /// Tracking a separate counter in Rust invited drift; this removes it.
+#[tauri::command]
+pub fn alert_resize(app: AppHandle, height: f64) -> bool {
+    windows::resize_alert(&app, height.clamp(120.0, 560.0)).is_ok()
+}
+
 #[tauri::command]
 pub fn panel_resize(app: AppHandle, visible: usize, overflow: bool) -> bool {
     if visible == 0 && !overflow {
@@ -358,10 +458,63 @@ pub fn frontend_ready(app: AppHandle, view: String) -> usize {
     count
 }
 
+/// Small, window-friendly view of the config. Emitted on every save so all
+/// three webviews can apply theme/language without re-reading the file.
+#[derive(Debug, Clone, Serialize)]
+pub struct UiState {
+    pub theme: String,
+    pub lang: String,
+    pub max_visible: usize,
+    pub version: String,
+}
+
+fn ui_state(config: &Config) -> UiState {
+    UiState {
+        theme: config.theme.clone(),
+        lang: Lang::from_config(config).code().to_string(),
+        max_visible: config.max_visible,
+        version: env!("CARGO_PKG_VERSION").to_string(),
+    }
+}
+
+/// Save, then fan the change out to the tray, settings title and all views.
+fn apply_config(app: &AppHandle, config: &Config) -> Result<(), String> {
+    config.save().map_err(|e| e.to_string())?;
+    // A failed tray refresh must not make the save look unsuccessful.
+    let _ = crate::tray::refresh(app);
+    let _ = app.emit("config-changed", ui_state(config));
+    if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.set_title(i18n::strings(Lang::from_config(config)).settings_title);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_ui() -> UiState {
+    ui_state(&Config::load())
+}
+
 /// Persist settings edited in the settings window.
 #[tauri::command]
-pub fn save_config(config: Config) -> Result<(), String> {
-    config.save().map_err(|e| e.to_string())
+pub fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
+    apply_config(&app, &config)
+}
+
+#[tauri::command]
+pub fn reset_config(app: AppHandle) -> Result<Config, String> {
+    let config = Config::default();
+    apply_config(&app, &config)?;
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn get_autostart() -> bool {
+    crate::autostart::is_enabled()
+}
+
+#[tauri::command]
+pub fn set_autostart(enabled: bool) -> Result<(), String> {
+    crate::autostart::set_enabled(enabled)
 }
 
 /// Emit whatever was deferred, e.g. when the shell leaves fullscreen.
@@ -384,24 +537,24 @@ pub fn flush_pending(app: AppHandle) -> usize {
     n
 }
 
-const DEMO_SAMPLES: [(Urgency, &str, &str, &str); 2] = [
-    (
-        Urgency::Info,
-        "回复完成",
-        "已修复 3 处空指针，测试通过，共改动 4 个文件。",
-        "Stop",
-    ),
-    (
-        Urgency::Action,
-        "需要授权",
-        "Bash: git push --force origin main",
-        "Notification",
-    ),
-];
+fn demo_samples(lang: Lang) -> [(Urgency, &'static str, &'static str, &'static str); 2] {
+    let s = i18n::strings(lang);
+    [
+        (Urgency::Info, s.demo_info_title, s.demo_info_body, "Stop"),
+        (
+            Urgency::Action,
+            s.demo_action_title,
+            s.demo_action_body,
+            "Notification",
+        ),
+    ]
+}
 
 /// Send the preview samples to the daemon that already owns the socket.
 pub fn forward_demo_to_daemon() {
-    for (i, (urgency, _title, body, event)) in DEMO_SAMPLES.iter().enumerate() {
+    let config = Config::load();
+    let lang = Lang::from_config(&config);
+    for (i, (urgency, _title, body, event)) in demo_samples(lang).iter().enumerate() {
         let notice = demo_notice(i as u64, urgency, body, event);
         if !forward_to_running(&notice) {
             eprintln!("claudepop: 转发预览失败，守护进程可能正在退出");
@@ -413,7 +566,9 @@ pub fn forward_demo_to_daemon() {
 
 /// Render the preview cards in this process (no daemon was running).
 pub fn demo_local(app: &AppHandle) {
-    for (i, (urgency, title, body, event)) in DEMO_SAMPLES.iter().enumerate() {
+    let config = Config::load();
+    let lang = Lang::from_config(&config);
+    for (i, (urgency, title, body, event)) in demo_samples(lang).iter().enumerate() {
         let notice = demo_notice(i as u64, urgency, body, event);
         let card = to_view(
             &notice,
@@ -424,6 +579,8 @@ pub fn demo_local(app: &AppHandle) {
                 urgency: *urgency,
                 project: "claudepop".into(),
             },
+            &config,
+            lang,
         );
         let surface = match urgency {
             Urgency::Action => windows::Surface::Alert,

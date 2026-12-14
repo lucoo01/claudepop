@@ -15,6 +15,10 @@ pub trait Platform: Send + Sync {
     fn focus_project(&self, cwd: &str) -> bool;
     /// Whether `cwd`'s editor window is currently foreground.
     fn is_project_foreground(&self, cwd: &str) -> bool;
+    /// Minutes since local midnight, when the platform can tell.
+    fn local_minutes(&self) -> Option<u32>;
+    /// A short non-blocking system sound, used for action cards.
+    fn beep(&self);
 }
 
 #[cfg(windows)]
@@ -61,5 +65,9 @@ mod other {
         fn is_project_foreground(&self, _cwd: &str) -> bool {
             false
         }
+        fn local_minutes(&self) -> Option<u32> {
+            None
+        }
+        fn beep(&self) {}
     }
 }

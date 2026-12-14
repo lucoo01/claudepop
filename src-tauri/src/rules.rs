@@ -43,6 +43,14 @@ pub struct Env {
     pub muted_project: bool,
     /// Global "pause notifications" until this epoch-millis.
     pub paused_until_ms: u64,
+    /// Local time is inside the configured quiet window.
+    pub quiet_hours: bool,
+    /// Show info cards centred instead of in the corner.
+    pub info_center: bool,
+    /// Show action cards centred instead of in the corner.
+    pub action_center: bool,
+    /// How long the project may be foreground before an info card is shown.
+    pub foreground_delay_ms: u64,
     /// Now, epoch-millis.
     pub now_ms: u64,
 }
@@ -104,6 +112,9 @@ pub fn decide(n: &Notice, env: &Env) -> Decision {
     if env.now_ms < env.paused_until_ms {
         return Decision::Defer;
     }
+    if env.quiet_hours {
+        return Decision::Defer;
+    }
     // Never interrupt a fullscreen app or an explicit do-not-disturb window.
     if env.suppressed_by_shell || env.focus_assist {
         return Decision::Defer;
@@ -113,12 +124,17 @@ pub fn decide(n: &Notice, env: &Env) -> Decision {
 
     // The user is watching this project and actively typing: an info card adds
     // nothing, and an action card still matters because Claude is blocked.
-    if urgency == Urgency::Info && env.project_foreground && env.idle_secs < 2 {
+    if urgency == Urgency::Info
+        && env.project_foreground
+        && env.idle_secs.saturating_mul(1000) < env.foreground_delay_ms
+    {
         return Decision::Drop;
     }
 
     match urgency {
-        Urgency::Action => Decision::ShowCenter,
+        Urgency::Action if env.action_center => Decision::ShowCenter,
+        Urgency::Action => Decision::ShowCorner,
+        Urgency::Info if env.info_center => Decision::ShowCenter,
         Urgency::Info => Decision::ShowCorner,
     }
 }
@@ -171,6 +187,8 @@ mod tests {
     fn env() -> Env {
         Env {
             now_ms: 1_000_000,
+            action_center: true,
+            foreground_delay_ms: 1500,
             ..Default::default()
         }
     }
@@ -250,6 +268,66 @@ mod tests {
             ..env()
         };
         assert_eq!(decide(&notice("Stop", "", "s"), &e), Decision::ShowCorner);
+    }
+
+    #[test]
+    fn quiet_hours_defers_everything() {
+        let e = Env {
+            quiet_hours: true,
+            ..env()
+        };
+        assert_eq!(decide(&notice("Stop", "", "s"), &e), Decision::Defer);
+        assert_eq!(
+            decide(&notice("Notification", "permission_prompt", "s"), &e),
+            Decision::Defer
+        );
+    }
+
+    #[test]
+    fn position_settings_choose_the_surface() {
+        let corner_info = Env {
+            info_center: false,
+            ..env()
+        };
+        assert_eq!(
+            decide(&notice("Stop", "", "s"), &corner_info),
+            Decision::ShowCorner
+        );
+
+        let centred_info = Env {
+            info_center: true,
+            ..env()
+        };
+        assert_eq!(
+            decide(&notice("Stop", "", "s"), &centred_info),
+            Decision::ShowCenter
+        );
+
+        let panel_actions = Env {
+            action_center: false,
+            ..env()
+        };
+        assert_eq!(
+            decide(&notice("Notification", "permission_prompt", "s"), &panel_actions),
+            Decision::ShowCorner
+        );
+    }
+
+    #[test]
+    fn foreground_delay_is_configurable() {
+        let quick = Env {
+            project_foreground: true,
+            idle_secs: 3,
+            foreground_delay_ms: 5_000,
+            ..env()
+        };
+        assert_eq!(decide(&notice("Stop", "", "s"), &quick), Decision::Drop);
+
+        let waited = Env {
+            idle_secs: 6,
+            ..quick
+        };
+        assert_eq!(decide(&notice("Stop", "", "s"), &waited), Decision::ShowCorner);
     }
 
     #[test]

@@ -1,0 +1,174 @@
+//! User-facing strings for the Rust side.
+//!
+//! The frontend keeps its own small dictionary; the two sets barely overlap
+//! (backend: card titles, actions, tray; frontend: settings labels). Both
+//! resolve the same `Config::locale`, so they always agree.
+
+use crate::config::Config;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lang {
+    Zh,
+    En,
+}
+
+pub struct Strings {
+    pub title_permission: &'static str,
+    pub title_idle: &'static str,
+    pub title_agent: &'static str,
+    pub title_elicitation: &'static str,
+    pub title_action_other: &'static str,
+    pub title_subtask_done: &'static str,
+    pub title_done: &'static str,
+
+    pub action_focus: &'static str,
+    pub action_dismiss: &'static str,
+
+    pub tray_settings: &'static str,
+    pub tray_demo: &'static str,
+    pub tray_pause: &'static str,
+    pub tray_resume: &'static str,
+    pub tray_flush: &'static str,
+    pub tray_quit: &'static str,
+    pub tray_tooltip: &'static str,
+
+    pub settings_title: &'static str,
+
+    pub demo_info_title: &'static str,
+    pub demo_info_body: &'static str,
+    pub demo_action_title: &'static str,
+    pub demo_action_body: &'static str,
+}
+
+static ZH: Strings = Strings {
+    title_permission: "需要你授权",
+    title_idle: "等待你的输入",
+    title_agent: "子代理需要输入",
+    title_elicitation: "需要确认选项",
+    title_action_other: "需要你处理",
+    title_subtask_done: "子任务完成",
+    title_done: "回复完成",
+
+    action_focus: "前往处理",
+    action_dismiss: "忽略",
+
+    tray_settings: "设置…",
+    tray_demo: "预览卡片",
+    tray_pause: "暂停通知 1 小时",
+    tray_resume: "恢复通知",
+    tray_flush: "显示待处理",
+    tray_quit: "退出",
+    tray_tooltip: "Claudepop — Claude Code 通知",
+
+    settings_title: "Claudepop 设置",
+
+    demo_info_title: "回复完成",
+    demo_info_body: "已修复 3 处空指针，测试通过，共改动 4 个文件。",
+    demo_action_title: "需要你授权",
+    demo_action_body: "Bash: git push --force origin main",
+};
+
+static EN: Strings = Strings {
+    title_permission: "Permission needed",
+    title_idle: "Waiting for your input",
+    title_agent: "Subagent needs input",
+    title_elicitation: "Choose an option",
+    title_action_other: "Action needed",
+    title_subtask_done: "Subtask finished",
+    title_done: "Reply finished",
+
+    action_focus: "Go to session",
+    action_dismiss: "Dismiss",
+
+    tray_settings: "Settings…",
+    tray_demo: "Preview cards",
+    tray_pause: "Pause for 1 hour",
+    tray_resume: "Resume notifications",
+    tray_flush: "Show pending",
+    tray_quit: "Quit",
+    tray_tooltip: "Claudepop — Claude Code notifications",
+
+    settings_title: "Claudepop Settings",
+
+    demo_info_title: "Reply finished",
+    demo_info_body: "Fixed 3 null-pointer issues; tests pass; 4 files changed.",
+    demo_action_title: "Permission needed",
+    demo_action_body: "Bash: git push --force origin main",
+};
+
+pub fn strings(lang: Lang) -> &'static Strings {
+    match lang {
+        Lang::Zh => &ZH,
+        Lang::En => &EN,
+    }
+}
+
+impl Lang {
+    /// Resolve `Config::locale`; `system` asks the OS.
+    pub fn from_config(config: &Config) -> Self {
+        match config.locale.as_str() {
+            "zh-CN" => Lang::Zh,
+            "en-US" => Lang::En,
+            _ => system_lang(),
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Zh => "zh",
+            Lang::En => "en",
+        }
+    }
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetUserDefaultUILanguage() -> u16;
+}
+
+/// Primary-language id 0x04 is Chinese; everything else falls back to English.
+fn system_lang() -> Lang {
+    #[cfg(windows)]
+    {
+        // SAFETY: no arguments, no out-params.
+        let langid = unsafe { GetUserDefaultUILanguage() };
+        if langid & 0x03ff == 0x04 {
+            return Lang::Zh;
+        }
+        return Lang::En;
+    }
+    #[cfg(not(windows))]
+    {
+        for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            if let Ok(value) = std::env::var(key) {
+                if value.to_ascii_lowercase().starts_with("zh") {
+                    return Lang::Zh;
+                }
+            }
+        }
+        Lang::En
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_locale_wins() {
+        let mut c = Config::default();
+        c.locale = "zh-CN".into();
+        assert_eq!(Lang::from_config(&c), Lang::Zh);
+        c.locale = "en-US".into();
+        assert_eq!(Lang::from_config(&c), Lang::En);
+    }
+
+    #[test]
+    fn codes_and_strings_agree() {
+        assert_eq!(Lang::Zh.code(), "zh");
+        assert_eq!(Lang::En.code(), "en");
+        assert_eq!(strings(Lang::Zh).title_permission, "需要你授权");
+        assert_eq!(strings(Lang::En).title_permission, "Permission needed");
+    }
+}

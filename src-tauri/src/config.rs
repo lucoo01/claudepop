@@ -12,10 +12,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// `corner` | `center`
+    /// `corner` | `center` — where info cards appear.
     pub info_position: String,
     /// Show action cards centred on the primary monitor.
     pub action_center: bool,
+    /// `system` | `light` | `dark`
+    pub theme: String,
+    /// `system` | `zh-CN` | `en-US`
+    pub locale: String,
     /// Respect fullscreen / focus assist and defer instead of popping.
     pub respect_shell_state: bool,
     /// Delay (ms) before showing an info card when the project is foreground.
@@ -28,6 +32,18 @@ pub struct Config {
     pub sound: bool,
     /// Destroy the WebView after this many idle minutes (0 = never).
     pub idle_teardown_minutes: u64,
+    /// Info card lifetime, milliseconds.
+    pub info_ttl_ms: u64,
+    /// Maximum cards visible in the corner panel.
+    pub max_visible: usize,
+    /// `bottom-right` | `top-right` | `bottom-left` | `top-left`
+    pub panel_corner: String,
+    /// Defer notifications inside the quiet window.
+    pub quiet_hours_enabled: bool,
+    /// `HH:MM`, local time.
+    pub quiet_start: String,
+    /// `HH:MM`, local time.
+    pub quiet_end: String,
 }
 
 impl Default for Config {
@@ -35,12 +51,20 @@ impl Default for Config {
         Self {
             info_position: "corner".to_string(),
             action_center: true,
+            theme: "system".to_string(),
+            locale: "system".to_string(),
             respect_shell_state: true,
             foreground_delay_ms: 1500,
             muted_projects: Vec::new(),
             paused_until_ms: 0,
             sound: true,
             idle_teardown_minutes: 0,
+            info_ttl_ms: 6000,
+            max_visible: 4,
+            panel_corner: "bottom-right".to_string(),
+            quiet_hours_enabled: false,
+            quiet_start: "22:00".to_string(),
+            quiet_end: "07:00".to_string(),
         }
     }
 }
@@ -56,12 +80,36 @@ pub fn config_path() -> PathBuf {
 }
 
 impl Config {
+    /// Keep hand-edited or older config values inside the ranges the UI offers.
+    fn normalized(mut self) -> Self {
+        if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
+            self.theme = "system".to_string();
+        }
+        if !matches!(self.locale.as_str(), "system" | "zh-CN" | "en-US") {
+            self.locale = "system".to_string();
+        }
+        if !matches!(
+            self.panel_corner.as_str(),
+            "bottom-right" | "top-right" | "bottom-left" | "top-left"
+        ) {
+            self.panel_corner = "bottom-right".to_string();
+        }
+        if self.info_position != "center" {
+            self.info_position = "corner".to_string();
+        }
+        self.info_ttl_ms = self.info_ttl_ms.clamp(2000, 30_000);
+        self.max_visible = self.max_visible.clamp(1, 6);
+        self
+    }
+
     pub fn load() -> Self {
         let path = config_path();
         let Ok(raw) = fs::read_to_string(&path) else {
             return Self::default();
         };
-        serde_json::from_str(&raw).unwrap_or_default()
+        serde_json::from_str::<Self>(&raw)
+            .unwrap_or_default()
+            .normalized()
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -79,6 +127,41 @@ impl Config {
             .iter()
             .any(|p| p.eq_ignore_ascii_case(project))
     }
+
+    /// True when `now_minutes` (minutes since local midnight) is inside the
+    /// configured window. Cross-midnight windows like 22:00–07:00 wrap.
+    pub fn in_quiet_hours(&self, now_minutes: Option<u32>) -> bool {
+        if !self.quiet_hours_enabled {
+            return false;
+        }
+        let Some(now) = now_minutes else {
+            return false;
+        };
+        let Some(start) = parse_hhmm(&self.quiet_start) else {
+            return false;
+        };
+        let Some(end) = parse_hhmm(&self.quiet_end) else {
+            return false;
+        };
+        if start == end {
+            return false;
+        }
+        if start < end {
+            now >= start && now < end
+        } else {
+            now >= start || now < end
+        }
+    }
+}
+
+fn parse_hhmm(value: &str) -> Option<u32> {
+    let (hour, minute) = value.trim().split_once(':')?;
+    let hour: u32 = hour.trim().parse().ok()?;
+    let minute: u32 = minute.trim().parse().ok()?;
+    if hour > 23 || minute > 59 {
+        return None;
+    }
+    Some(hour * 60 + minute)
 }
 
 #[cfg(test)]
@@ -89,8 +172,13 @@ mod tests {
     fn defaults_are_sane() {
         let c = Config::default();
         assert_eq!(c.info_position, "corner");
+        assert_eq!(c.theme, "system");
+        assert_eq!(c.locale, "system");
         assert!(c.respect_shell_state);
         assert_eq!(c.paused_until_ms, 0);
+        assert_eq!(c.info_ttl_ms, 6000);
+        assert_eq!(c.max_visible, 4);
+        assert_eq!(c.panel_corner, "bottom-right");
     }
 
     #[test]
@@ -109,5 +197,63 @@ mod tests {
         c.muted_projects.push("Yidesk".into());
         assert!(c.is_muted("yidesk"));
         assert!(!c.is_muted("other"));
+    }
+
+    #[test]
+    fn invalid_enums_fall_back() {
+        let c: Config = serde_json::from_str::<Config>(
+            r#"{"theme":"neon","locale":"fr","panel_corner":"middle","info_position":"left"}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(c.theme, "system");
+        assert_eq!(c.locale, "system");
+        assert_eq!(c.panel_corner, "bottom-right");
+        assert_eq!(c.info_position, "corner");
+    }
+
+    #[test]
+    fn numeric_ranges_are_clamped() {
+        let c: Config = serde_json::from_str::<Config>(r#"{"info_ttl_ms":10,"max_visible":99}"#)
+            .unwrap()
+            .normalized();
+        assert_eq!(c.info_ttl_ms, 2000);
+        assert_eq!(c.max_visible, 6);
+    }
+
+    #[test]
+    fn quiet_hours_cross_midnight() {
+        let mut c = Config::default();
+        c.quiet_hours_enabled = true;
+        c.quiet_start = "22:00".into();
+        c.quiet_end = "07:00".into();
+        assert!(c.in_quiet_hours(Some(22 * 60)));
+        assert!(c.in_quiet_hours(Some(2 * 60)));
+        assert!(c.in_quiet_hours(Some(6 * 60 + 59)));
+        assert!(!c.in_quiet_hours(Some(7 * 60)));
+        assert!(!c.in_quiet_hours(Some(12 * 60)));
+    }
+
+    #[test]
+    fn quiet_hours_same_day() {
+        let mut c = Config::default();
+        c.quiet_hours_enabled = true;
+        c.quiet_start = "09:00".into();
+        c.quiet_end = "17:30".into();
+        assert!(c.in_quiet_hours(Some(9 * 60)));
+        assert!(c.in_quiet_hours(Some(17 * 60 + 29)));
+        assert!(!c.in_quiet_hours(Some(17 * 60 + 30)));
+        assert!(!c.in_quiet_hours(Some(8 * 60 + 59)));
+    }
+
+    #[test]
+    fn invalid_or_disabled_quiet_hours_are_off() {
+        let mut c = Config::default();
+        c.quiet_start = "25:00".into();
+        assert!(!c.in_quiet_hours(Some(0)));
+
+        c.quiet_hours_enabled = true;
+        assert!(!c.in_quiet_hours(Some(0)), "invalid start is ignored");
+        assert!(!c.in_quiet_hours(None), "unknown local time is ignored");
     }
 }

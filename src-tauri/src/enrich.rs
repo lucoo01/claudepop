@@ -11,6 +11,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use crate::i18n::{self, Lang};
 use crate::payload::{one_line, Notice};
 use crate::rules::{self, Urgency};
 
@@ -40,18 +41,19 @@ fn truncate(s: &str, limit: usize) -> String {
     out
 }
 
-fn title_for(n: &Notice, urgency: Urgency) -> String {
+fn title_for(n: &Notice, urgency: Urgency, lang: Lang) -> String {
+    let s = i18n::strings(lang);
     match urgency {
         Urgency::Action => match n.notification_type.as_str() {
-            "idle_prompt" => "等待你的输入".to_string(),
-            "agent_needs_input" => "子代理需要输入".to_string(),
-            k if k.starts_with("elicitation") => "需要确认选项".to_string(),
-            "permission_prompt" | "" => "需要授权".to_string(),
-            _ => "需要你处理".to_string(),
+            "idle_prompt" => s.title_idle.to_string(),
+            "agent_needs_input" => s.title_agent.to_string(),
+            k if k.starts_with("elicitation") => s.title_elicitation.to_string(),
+            "permission_prompt" | "" => s.title_permission.to_string(),
+            _ => s.title_action_other.to_string(),
         },
         Urgency::Info => match n.event.as_str() {
-            "SubagentStop" => "子任务完成".to_string(),
-            _ => "回复完成".to_string(),
+            "SubagentStop" => s.title_subtask_done.to_string(),
+            _ => s.title_done.to_string(),
         },
     }
 }
@@ -70,7 +72,7 @@ fn subtitle_for(n: &Notice) -> String {
     parts.join(" · ")
 }
 
-pub fn render(n: &Notice) -> Card {
+pub fn render(n: &Notice, lang: Lang) -> Card {
     let urgency = rules::urgency_of(n);
 
     let body = if !n.message.is_empty() {
@@ -86,7 +88,7 @@ pub fn render(n: &Notice) -> Card {
     };
 
     Card {
-        title: title_for(n, urgency),
+        title: title_for(n, urgency, lang),
         body: truncate(&body, BODY_LIMIT),
         subtitle: subtitle_for(n),
         urgency,
@@ -150,6 +152,7 @@ pub fn read_transcript_tail(path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Lang;
     use std::io::Write;
 
     fn notice() -> Notice {
@@ -179,7 +182,7 @@ mod tests {
         n.notification_type = "permission_prompt".into();
         n.message = "Claude needs permission to run Bash".into();
         n.last_assistant_message = "ignored".into();
-        let c = render(&n);
+        let c = render(&n, Lang::Zh);
         assert_eq!(c.body, "Claude needs permission to run Bash");
         assert_eq!(c.urgency, Urgency::Action);
     }
@@ -190,7 +193,7 @@ mod tests {
         n.event = "PermissionRequest".into();
         n.tool_name = "Bash".into();
         n.tool_summary = "git push --force".into();
-        let c = render(&n);
+        let c = render(&n, Lang::Zh);
         assert_eq!(c.body, "Bash: git push --force");
     }
 
@@ -198,7 +201,7 @@ mod tests {
     fn last_assistant_message_is_preferred_over_transcript() {
         let mut n = notice();
         n.last_assistant_message = "已修复 3 处空指针，测试通过".into();
-        let c = render(&n);
+        let c = render(&n, Lang::Zh);
         assert_eq!(c.body, "已修复 3 处空指针，测试通过");
     }
 
@@ -206,7 +209,7 @@ mod tests {
     fn long_body_is_truncated() {
         let mut n = notice();
         n.message = "x".repeat(1000);
-        let c = render(&n);
+        let c = render(&n, Lang::Zh);
         assert!(c.body.chars().count() <= BODY_LIMIT + 1);
         assert!(c.body.ends_with('…'));
     }

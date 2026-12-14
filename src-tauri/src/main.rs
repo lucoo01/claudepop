@@ -4,10 +4,12 @@
 //! One binary, several modes. The hook path (`hook`) is dispatched before any
 //! Tauri machinery is touched, so it costs a process start and nothing else.
 
+mod autostart;
 mod config;
 mod daemon;
 mod enrich;
 mod hook_mode;
+mod i18n;
 mod install;
 mod logging;
 mod payload;
@@ -214,12 +216,17 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
         .manage(daemon::Pending(std::sync::Mutex::new(Vec::new())))
         .invoke_handler(tauri::generate_handler![
             daemon::dismiss,
+            daemon::alert_resize,
             daemon::panel_resize,
             daemon::focus_project,
             daemon::get_config,
             daemon::save_config,
             daemon::flush_pending,
             daemon::frontend_ready,
+            daemon::get_ui,
+            daemon::reset_config,
+            daemon::get_autostart,
+            daemon::set_autostart,
         ])
 }
 

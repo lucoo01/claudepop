@@ -80,13 +80,18 @@ fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView
                 label: strings.action_dismiss.to_string(),
             },
         ],
-        // The panel card is itself clickable; a separate "open" button never
-        // rendered and only added noise to the wire payload.
-        Urgency::Info => Vec::new(),
+        // Corner info cards are clickable as a whole and ignore actions. When
+        // an info card is centred, this gives it a visible dismiss button.
+        Urgency::Info => vec![Action {
+            id: "dismiss".to_string(),
+            label: strings.action_dismiss.to_string(),
+        }],
     };
     let ttl_ms = match card.urgency {
         Urgency::Info => config.info_ttl_ms,
-        Urgency::Action => rules::ACTION_TTL_MS,
+        // Action cards stay until the user acts. The centred alert already
+        // ignores TTL; the corner panel must too (0 = no timer).
+        Urgency::Action => 0,
     };
     CardView {
         id: notice.id.clone(),
@@ -102,7 +107,9 @@ fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView
 }
 
 /// Queue of notices deferred by the rules engine, shown when the shell quiets.
-pub struct Pending(pub Mutex<Vec<CardView>>);
+/// The key is the same session+kind used for on-screen dedupe, so a session
+/// that prompts repeatedly during quiet hours keeps only the newest card.
+pub struct Pending(pub Mutex<Vec<(String, CardView)>>);
 
 /// Handle one notice end to end. No reply is produced: the hook has already
 /// exited by the time a card is rendered (see `pipe::serve`).
@@ -135,11 +142,14 @@ pub fn handle_notice(app: &AppHandle, notice: Notice) {
                 &config,
                 lang,
             );
+            let key = rules::dedupe_key(&notice);
             let pending = app.state::<Pending>();
             let mut q = pending.0.lock().unwrap_or_else(|p| p.into_inner());
-            // Bound the queue: a week of fullscreen must not eat memory.
-            if q.len() < 50 {
-                q.push(card);
+            if let Some(existing) = q.iter_mut().find(|(k, _)| *k == key) {
+                existing.1 = card;
+            } else if q.len() < 50 {
+                // Bound the queue: a week of fullscreen must not eat memory.
+                q.push((key, card));
             }
         }
         decision => {
@@ -189,6 +199,9 @@ fn replace(app: &AppHandle, surface: windows::Surface, old_id: &str, card: CardV
         "id": old_id,
         "card": card,
     }));
+    // If this key was dismissed a moment ago and the window is already hidden,
+    // a bare emit would update an invisible window. Make sure it is shown.
+    windows::show_ready(app, surface);
 }
 
 /// Deliver a card to a surface that is known to be ready.
@@ -478,10 +491,14 @@ fn ui_state(config: &Config) -> UiState {
 }
 
 /// Save, then fan the change out to the tray, settings title and all views.
-fn apply_config(app: &AppHandle, config: &Config) -> Result<(), String> {
+pub(crate) fn apply_config(app: &AppHandle, config: &Config) -> Result<(), String> {
+    let old_lang = Lang::from_config(&Config::load());
     config.save().map_err(|e| e.to_string())?;
-    // A failed tray refresh must not make the save look unsuccessful.
-    let _ = crate::tray::refresh(app);
+    // Rebuilding the tray menu is only needed when the language changed; doing
+    // it on every save would also rebuild it while a menu event is running.
+    if old_lang != Lang::from_config(config) {
+        let _ = crate::tray::refresh(app);
+    }
     let _ = app.emit("config-changed", ui_state(config));
     if let Some(window) = app.get_webview_window("settings") {
         let _ = window.set_title(i18n::strings(Lang::from_config(config)).settings_title);
@@ -525,16 +542,32 @@ pub fn flush_pending(app: AppHandle) -> usize {
         let mut q = pending.0.lock().unwrap_or_else(|p| p.into_inner());
         std::mem::take(&mut *q)
     };
-    let n = items.len();
-    for card in items {
+    let config = Config::load();
+    let mut shown = 0;
+    for (key, card) in items {
+        // The project may have been muted while the card was queued.
+        if config.is_muted(&card.project) {
+            continue;
+        }
         let surface = if card.urgency == "action" {
             windows::Surface::Alert
         } else {
             windows::Surface::Panel
         };
-        show(&app, surface, card);
+        // Participate in the same dedupe map as live notices, so a newer
+        // notice for this session+kind replaces the flushed card.
+        let previous = {
+            let state = app.state::<windows::Surfaces>();
+            let mut keys = state.keys.lock().unwrap_or_else(|p| p.into_inner());
+            keys.insert(key, card.id.clone())
+        };
+        match previous {
+            Some(old_id) => replace(&app, surface, &old_id, card),
+            None => show(&app, surface, card),
+        }
+        shown += 1;
     }
-    n
+    shown
 }
 
 fn demo_samples(lang: Lang) -> [(Urgency, &'static str, &'static str, &'static str); 2] {

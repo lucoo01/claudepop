@@ -153,7 +153,7 @@ GUI 子系统程序不输出到终端，排查问题看这个文件。
 ## 测试
 
 ```bash
-cd src-tauri && cargo test   # 56 项：帧协议并发、规则引擎、i18n、勿扰时段、transcript 解析、settings 合并
+cd src-tauri && cargo test   # 55 项：帧协议并发、规则引擎、i18n、勿扰时段、transcript 解析、settings 合并
 ```
 
 `CLAUDEPOP_CLAUDE_HOME` 可把 install/uninstall 指向临时目录，避免改动真实配置。

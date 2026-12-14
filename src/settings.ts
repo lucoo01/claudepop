@@ -116,7 +116,10 @@ function number(
   input.step = String(step);
   input.addEventListener("change", () => {
     const n = Number(input.value);
-    if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+    if (!Number.isFinite(n)) return;
+    const clamped = Math.min(max, Math.max(min, n));
+    input.value = String(clamped);
+    onChange(clamped);
   });
   return input;
 }

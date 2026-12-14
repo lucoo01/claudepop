@@ -16,8 +16,6 @@ export interface CardView {
   actions: Action[];
 }
 
-export const MAX_VISIBLE = 4;
-
 /** Element helper that never returns null, so callers stay linear. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,

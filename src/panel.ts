@@ -140,7 +140,9 @@ async function dismiss(id: string): Promise<void> {
 
 function pushEntry(card: CardView): void {
   const node = buildCard(card);
-  stack.appendChild(node); // before the overflow row, if present
+  // The overflow row is always last; insert new/promoted cards before it.
+  if (overflowNode) stack.insertBefore(node, overflowNode);
+  else stack.appendChild(node);
   const entry: Entry = {
     card,
     node,
@@ -186,8 +188,8 @@ function renderOverflow(): void {
     });
     stack.appendChild(overflowNode);
   }
-  // The window is sized for MAX_VISIBLE cards, so expanding is not possible;
-  // the folded cards are older ones that were pushed out by newer arrivals.
+  // Folded cards are older ones pushed out by newer arrivals. Raising the
+  // configured limit promotes them back (see the config-changed listener).
   overflowNode.textContent = t("clearOlder", { n: hidden });
   overflowNode.title = t("clearOlderTitle");
 }
@@ -261,6 +263,12 @@ export const ready: Promise<void> = Promise.all([
   listen<UiState>("config-changed", (event) => {
     setMaxVisible(event.payload.max_visible);
     while (entries.length > maxVisible() && evictOldest()) {}
+    // Raising the limit should refill the panel from the folded list.
+    while (entries.length < maxVisible() && collapsed.length > 0) {
+      const card = collapsed.shift();
+      if (!card) break;
+      pushEntry(card);
+    }
     // Re-localise existing chrome; card titles come from Rust and update on the
     // next notice.
     for (const entry of entries) {

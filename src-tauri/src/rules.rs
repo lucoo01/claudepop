@@ -1,17 +1,13 @@
 //! Rules that decide whether and how a notice is shown.
 //!
 //! Deliberately free of window handles, Win32 calls and time sources so every
-//! rule is unit-testable. The daemon feeds it facts and calls `timeout_ms`.
+//! rule is unit-testable. The daemon feeds it facts and calls `decide`.
 
 use crate::payload::Notice;
 
-/// Corner panel holds at most this many cards; the rest fold into the overflow
-/// row. Mirrored in `src/panel.ts` — the frontend owns the actual geometry.
+/// Default upper bound used by `fold`; the live limit comes from
+/// `Config::max_visible`.
 pub const MAX_VISIBLE: usize = 4;
-/// Info cards self-dismiss after this long.
-pub const INFO_TTL_MS: u64 = 6000;
-/// Action cards stay until dismissed, but collapse into the tray after this.
-pub const ACTION_TTL_MS: u64 = 30 * 60 * 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Urgency {
@@ -136,13 +132,6 @@ pub fn decide(n: &Notice, env: &Env) -> Decision {
         Urgency::Action => Decision::ShowCorner,
         Urgency::Info if env.info_center => Decision::ShowCenter,
         Urgency::Info => Decision::ShowCorner,
-    }
-}
-
-pub fn timeout_ms(urgency: Urgency) -> u64 {
-    match urgency {
-        Urgency::Info => INFO_TTL_MS,
-        Urgency::Action => ACTION_TTL_MS,
     }
 }
 
@@ -355,10 +344,5 @@ mod tests {
         assert_eq!(fold(4), (4, 0));
         assert_eq!(fold(5), (4, 1));
         assert_eq!(fold(9), (4, 5));
-    }
-
-    #[test]
-    fn info_expires_before_action() {
-        assert!(timeout_ms(Urgency::Info) < timeout_ms(Urgency::Action));
     }
 }

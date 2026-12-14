@@ -18,10 +18,6 @@ export function setUi(next: UiState): void {
   state = next;
 }
 
-export function ui(): UiState {
-  return state;
-}
-
 export function maxVisible(): number {
   return state.max_visible;
 }

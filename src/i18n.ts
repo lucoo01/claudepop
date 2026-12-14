@@ -7,7 +7,7 @@ const zh = {
   close: "关闭",
   closeAria: "关闭通知",
   cardAria: "{title}。{body}",
-  escHint: "按 Esc 关闭",
+  alertHint: "点击按钮处理",
   clearOlder: "清除 {n} 条较早通知",
   clearOlderTitle: "这些通知已被更新的通知挤出，点击全部关闭",
 
@@ -96,7 +96,7 @@ const en: Record<Key, string> = {
   close: "Close",
   closeAria: "Dismiss notification",
   cardAria: "{title}. {body}",
-  escHint: "Press Esc to dismiss",
+  alertHint: "Use the buttons to continue",
   clearOlder: "Clear {n} older notification(s)",
   clearOlderTitle: "These were pushed out by newer notifications; click to clear all",
 
@@ -181,10 +181,6 @@ let lang: Lang = "zh";
 export function setLang(code: string): void {
   lang = code === "en" ? "en" : "zh";
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-}
-
-export function getLang(): Lang {
-  return lang;
 }
 
 export function t(key: Key, vars?: Record<string, string | number>): string {

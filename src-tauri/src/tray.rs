@@ -58,12 +58,12 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
                     .map(|d| d.as_millis() as u64)
                     .unwrap_or(0);
                 cfg.paused_until_ms = now + 60 * 60 * 1000;
-                let _ = cfg.save();
+                let _ = crate::daemon::apply_config(app, &cfg);
             }
             "resume" => {
                 let mut cfg = Config::load();
                 cfg.paused_until_ms = 0;
-                let _ = cfg.save();
+                let _ = crate::daemon::apply_config(app, &cfg);
             }
             "quit" => {
                 app.exit(0);

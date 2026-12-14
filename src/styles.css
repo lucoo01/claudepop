@@ -181,7 +181,8 @@ body {
   flex: 0 0 auto;
 }
 
-.card[data-urgency="action"] .dot {
+/* Matches both the corner card and the centred alert. */
+[data-urgency="action"] .dot {
   background: var(--accent-action);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-action) 24%, transparent);
 }

@@ -149,13 +149,15 @@ fn apply_no_activate(win: &tauri::WebviewWindow) {
     }
 }
 
-/// Grow or shrink the panel to hold `visible` cards, keeping its bottom edge
-/// anchored so the stack grows upward.
+/// Grow or shrink the panel to hold `visible` cards plus the optional overflow
+/// row. The configured corner decides which edge stays anchored.
 pub fn layout_panel(app: &AppHandle, visible: usize, overflow: bool) -> tauri::Result<()> {
     let Some(win) = app.get_webview_window("panel") else {
         return Ok(());
     };
-    let rows = visible.max(1) as f64;
+    // `visible == 0 && overflow` is the overflow-only state: the window must be
+    // just the overflow row, not a blank card plus the row.
+    let rows = visible as f64;
     let height = rows * CARD_HEIGHT + if overflow { OVERFLOW_HEIGHT } else { 0.0 };
     let scale = win.scale_factor().unwrap_or(1.0);
 
@@ -240,6 +242,12 @@ pub fn reveal(app: &AppHandle, surface: Surface) -> tauri::Result<bool> {
 /// once) makes it reliable, and costs nothing when the first call works.
 pub fn show_ready(app: &AppHandle, surface: Surface) {
     let label = surface_label(surface).to_string();
+    // Common case: already visible, so do not spawn a retry thread.
+    if let Some(w) = app.get_webview_window(&label) {
+        if w.is_visible().unwrap_or(false) {
+            return;
+        }
+    }
     let app = app.clone();
     // A short bounded retry: 6 attempts over ~600 ms is far longer than webview
     // init ever takes, and stops as soon as the window is actually visible.

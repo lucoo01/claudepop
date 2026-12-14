@@ -34,8 +34,9 @@ function startTimer(): void {
   if (hovering || !current || current.urgency !== "info" || current.ttl_ms <= 0) {
     return;
   }
+  const id = current.id;
   startedAt = Date.now();
-  timer = window.setTimeout(() => void dismiss(), remaining);
+  timer = window.setTimeout(() => void dismissCard(id), remaining);
 }
 
 function pauseTimer(): void {
@@ -62,6 +63,7 @@ function build(card: CardView): HTMLElement {
   const sub = el("div", "card-sub", card.subtitle);
 
   const actions = el("div", "actions");
+  const cardId = card.id;
   for (const a of card.actions) {
     const btn = el("button", a.id === "focus" ? "btn primary" : "btn", a.label);
     btn.addEventListener("click", async () => {
@@ -72,12 +74,12 @@ function build(card: CardView): HTMLElement {
           console.error(e);
         }
       }
-      await dismiss();
+      await dismissCard(cardId);
     });
     actions.appendChild(btn);
   }
 
-  hintEl = el("div", "alert-hint", t("escHint"));
+  hintEl = el("div", "alert-hint", t("alertHint"));
   box.append(head, body, sub, actions, hintEl);
   return box;
 }
@@ -94,11 +96,17 @@ function show(card: CardView): void {
   startTimer();
 }
 
-async function dismiss(): Promise<void> {
+/** Dismiss only if `id` is still on screen. A newer card may have replaced it
+ * while an action was awaiting, and hiding the window then would be wrong. */
+async function dismissCard(id: string): Promise<void> {
+  if (current?.id !== id) return;
   clearTimer();
   current = null;
+  // The window is about to hide; a stale `hovering` would suppress the next
+  // info card's timer until the pointer leaves a window it is no longer over.
+  hovering = false;
   shell.replaceChildren();
-  await invoke("dismiss", { id: "alert", surface: "alert" }).catch(() => {});
+  await invoke("dismiss", { id, surface: "alert" }).catch(() => {});
 }
 
 shell.addEventListener("pointerenter", () => {
@@ -120,13 +128,13 @@ export const ready: Promise<void> = Promise.all([
     show(event.payload.card),
   ),
   listen<UiState>("config-changed", () => {
-    if (hintEl) hintEl.textContent = t("escHint");
+    if (hintEl) hintEl.textContent = t("alertHint");
   }),
 ]).then(() => undefined);
 
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && current) {
     ev.preventDefault();
-    void dismiss();
+    void dismissCard(current.id);
   }
 });

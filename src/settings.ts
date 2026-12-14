@@ -68,12 +68,6 @@ function row(label: string, hint: string, control: HTMLElement): HTMLElement {
   return wrap;
 }
 
-function section(title: string): HTMLElement {
-  const box = el("section", "section");
-  box.appendChild(el("h2", "section-title", title));
-  return box;
-}
-
 function checkbox(
   checked: boolean,
   onChange: (v: boolean) => void,
@@ -143,7 +137,7 @@ function button(label: string, className = "btn"): HTMLButtonElement {
   return el("button", className, label);
 }
 
-function renderHeader(cfg: Config): void {
+function renderHeader(cfg: Config): HTMLElement {
   const head = el("div", "settings-head");
   head.appendChild(el("h1", undefined, t("settingsTitle")));
   head.appendChild(el("p", "hint", t("settingsSubtitle")));
@@ -162,12 +156,11 @@ function renderHeader(cfg: Config): void {
       ),
     );
   }
-  root.appendChild(head);
+  return head;
 }
 
-function renderAppearance(cfg: Config): void {
-  const box = section(t("sectionAppearance"));
-  box.appendChild(
+function renderAppearance(cfg: Config, panel: HTMLElement): void {
+  panel.appendChild(
     row(
       t("themeLabel"),
       t("themeHint"),
@@ -186,7 +179,7 @@ function renderAppearance(cfg: Config): void {
       ),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("localeLabel"),
       t("localeHint"),
@@ -206,12 +199,10 @@ function renderAppearance(cfg: Config): void {
       ),
     ),
   );
-  root.appendChild(box);
 }
 
-function renderNotifications(cfg: Config): void {
-  const box = section(t("sectionNotifications"));
-  box.appendChild(
+function renderNotifications(cfg: Config, panel: HTMLElement): void {
+  panel.appendChild(
     row(
       t("infoPositionLabel"),
       t("infoPositionHint"),
@@ -228,7 +219,7 @@ function renderNotifications(cfg: Config): void {
       ),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("actionCenterLabel"),
       t("actionCenterHint"),
@@ -238,7 +229,7 @@ function renderNotifications(cfg: Config): void {
       }),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("infoTtlLabel"),
       t("infoTtlHint"),
@@ -248,7 +239,7 @@ function renderNotifications(cfg: Config): void {
       }),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("maxVisibleLabel"),
       t("maxVisibleHint"),
@@ -258,7 +249,7 @@ function renderNotifications(cfg: Config): void {
       }),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("soundLabel"),
       t("soundHint"),
@@ -268,7 +259,7 @@ function renderNotifications(cfg: Config): void {
       }),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("foregroundDelayLabel"),
       t("foregroundDelayHint"),
@@ -278,7 +269,7 @@ function renderNotifications(cfg: Config): void {
       }),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("idleTeardownLabel"),
       t("idleTeardownHint"),
@@ -288,12 +279,10 @@ function renderNotifications(cfg: Config): void {
       }),
     ),
   );
-  root.appendChild(box);
 }
 
-function renderPosition(cfg: Config): void {
-  const box = section(t("sectionPosition"));
-  box.appendChild(
+function renderPosition(cfg: Config, panel: HTMLElement): void {
+  panel.appendChild(
     row(
       t("panelCornerLabel"),
       t("panelCornerHint"),
@@ -312,7 +301,7 @@ function renderPosition(cfg: Config): void {
       ),
     ),
   );
-  box.appendChild(
+  panel.appendChild(
     row(
       t("respectShellLabel"),
       t("respectShellHint"),
@@ -340,7 +329,7 @@ function renderPosition(cfg: Config): void {
     end.disabled = !v;
     void save(cfg);
   });
-  box.appendChild(
+  panel.appendChild(
     row(t("quietHoursLabel"), t("quietHoursHint"), quietToggle),
   );
 
@@ -351,7 +340,7 @@ function renderPosition(cfg: Config): void {
     el("span", "hint", t("quietEnd")),
     end,
   );
-  box.appendChild(times);
+  panel.appendChild(times);
 
   const muted = el("div", "block");
   const head = el("div", "block-head");
@@ -407,14 +396,10 @@ function renderPosition(cfg: Config): void {
   const addRow = el("div", "mute-add");
   addRow.append(input, add);
   muted.append(head, chips, addRow);
-  box.appendChild(muted);
-
-  root.appendChild(box);
+  panel.appendChild(muted);
 }
 
-function renderSystem(ui: UiState, autostart: boolean): void {
-  const box = section(t("sectionSystem"));
-
+function renderSystem(ui: UiState, autostart: boolean, panel: HTMLElement): void {
   const toggle = checkbox(autostart, (v) => {
     void invoke("set_autostart", { enabled: v })
       .then(() => showStatus(t("saved"), false))
@@ -423,7 +408,7 @@ function renderSystem(ui: UiState, autostart: boolean): void {
         showStatus(t("autostartFailed", { error: String(e) }), true);
       });
   });
-  box.appendChild(
+  panel.appendChild(
     row(t("autostartLabel"), t("autostartHint"), toggle),
   );
 
@@ -454,7 +439,7 @@ function renderSystem(ui: UiState, autostart: boolean): void {
     el("small", undefined, t("resetHint")),
   );
   resetRow.append(resetHead, reset, confirm);
-  box.appendChild(resetRow);
+  panel.appendChild(resetRow);
 
   const about = el("div", "about");
   about.append(
@@ -462,9 +447,15 @@ function renderSystem(ui: UiState, autostart: boolean): void {
     el("div", "hint", t("aboutRepo")),
     el("div", "hint", t("aboutLicense")),
   );
-  box.appendChild(about);
+  panel.appendChild(about);
+}
 
-  root.appendChild(box);
+interface Category {
+  key: string;
+  label: string;
+  title: string;
+  desc: string;
+  render: (panel: HTMLElement) => void;
 }
 
 async function main(): Promise<void> {
@@ -483,11 +474,73 @@ async function main(): Promise<void> {
   }));
   const autostart = await invoke<boolean>("get_autostart").catch(() => false);
 
-  renderHeader(cfg);
-  renderAppearance(cfg);
-  renderNotifications(cfg);
-  renderPosition(cfg);
-  renderSystem(ui, autostart);
+  root.appendChild(renderHeader(cfg));
+
+  const tabs = el("div", "tabs");
+  const body = el("div", "settings-body");
+  root.append(tabs, body);
+
+  const categories: Category[] = [
+    {
+      key: "appearance",
+      label: t("tabAppearance"),
+      title: t("sectionAppearance"),
+      desc: t("appearanceDesc"),
+      render: (panel) => renderAppearance(cfg, panel),
+    },
+    {
+      key: "notifications",
+      label: t("tabNotifications"),
+      title: t("sectionNotifications"),
+      desc: t("notificationsDesc"),
+      render: (panel) => renderNotifications(cfg, panel),
+    },
+    {
+      key: "position",
+      label: t("tabPosition"),
+      title: t("sectionPosition"),
+      desc: t("positionDesc"),
+      render: (panel) => renderPosition(cfg, panel),
+    },
+    {
+      key: "system",
+      label: t("tabSystem"),
+      title: t("sectionSystem"),
+      desc: t("systemDesc"),
+      render: (panel) => renderSystem(ui, autostart, panel),
+    },
+  ];
+
+  const panels = new Map<string, HTMLElement>();
+  const tabButtons: HTMLButtonElement[] = [];
+
+  for (const category of categories) {
+    const tab = el("button", "tab", category.label);
+    tab.type = "button";
+    tab.dataset.category = category.key;
+    tab.addEventListener("click", () => selectCategory(category.key));
+    tabs.appendChild(tab);
+    tabButtons.push(tab);
+
+    const panel = el("div", "panel");
+    panel.dataset.category = category.key;
+    panel.appendChild(el("h2", "panel-title", category.title));
+    panel.appendChild(el("p", "panel-desc", category.desc));
+    category.render(panel);
+    body.appendChild(panel);
+    panels.set(category.key, panel);
+  }
+
+  function selectCategory(key: string): void {
+    for (const [name, panel] of panels) {
+      panel.classList.toggle("active", name === key);
+    }
+    for (const tab of tabButtons) {
+      tab.classList.toggle("active", tab.dataset.category === key);
+    }
+  }
+
+  selectCategory("appearance");
 }
 
 void main();

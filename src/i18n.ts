@@ -22,6 +22,8 @@ const zh = {
 
   // appearance
   sectionAppearance: "外观",
+  tabAppearance: "外观",
+  appearanceDesc: "主题与界面语言",
   themeLabel: "主题",
   themeHint: "跟随系统，或手动锁定浅色 / 深色",
   themeSystem: "跟随系统",
@@ -35,6 +37,8 @@ const zh = {
 
   // notifications
   sectionNotifications: "通知",
+  tabNotifications: "通知",
+  notificationsDesc: "卡片位置、时长与提示音",
   infoPositionLabel: "完成通知位置",
   infoPositionHint: "info 级卡片（回复完成）出现的位置",
   infoCorner: "屏幕角落",
@@ -54,6 +58,8 @@ const zh = {
 
   // position & do not disturb
   sectionPosition: "位置与勿扰",
+  tabPosition: "位置与勿扰",
+  positionDesc: "角落、勿扰时段与静音项目",
   panelCornerLabel: "角落面板位置",
   panelCornerHint: "完成通知走角落时生效",
   cornerBottomRight: "右下",
@@ -75,6 +81,8 @@ const zh = {
 
   // system
   sectionSystem: "系统",
+  tabSystem: "系统",
+  systemDesc: "开机自启、恢复默认与关于",
   autostartLabel: "开机自启",
   autostartHint: "登录 Windows 后自动启动守护进程",
   autostartFailed: "自启设置失败：{error}",
@@ -109,6 +117,8 @@ const en: Record<Key, string> = {
   pausedUntil: "Notifications paused until {time}",
 
   sectionAppearance: "Appearance",
+  tabAppearance: "Appearance",
+  appearanceDesc: "Theme and interface language",
   themeLabel: "Theme",
   themeHint: "Follow the system, or lock light / dark",
   themeSystem: "System",
@@ -121,6 +131,8 @@ const en: Record<Key, string> = {
   localeEn: "English",
 
   sectionNotifications: "Notifications",
+  tabNotifications: "Alerts",
+  notificationsDesc: "Card position, timing and sound",
   infoPositionLabel: "Completion card position",
   infoPositionHint: "Where info cards (reply finished) appear",
   infoCorner: "Screen corner",
@@ -139,6 +151,8 @@ const en: Record<Key, string> = {
   idleTeardownHint: "Destroy the WebView after a long quiet period to save memory",
 
   sectionPosition: "Position & do not disturb",
+  tabPosition: "Position",
+  positionDesc: "Corner, quiet hours and muted projects",
   panelCornerLabel: "Corner panel position",
   panelCornerHint: "Used when completion cards go to the corner",
   cornerBottomRight: "Bottom right",
@@ -159,6 +173,8 @@ const en: Record<Key, string> = {
   muteRemove: "Remove",
 
   sectionSystem: "System",
+  tabSystem: "System",
+  systemDesc: "Autostart, reset and about",
   autostartLabel: "Start with Windows",
   autostartHint: "Launch the daemon automatically after sign-in",
   autostartFailed: "Autostart change failed: {error}",

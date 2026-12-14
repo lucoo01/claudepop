@@ -48,6 +48,7 @@ function pauseTimer(): void {
 
 function build(card: CardView): HTMLElement {
   const box = el("div", "alert");
+  const cardId = card.id;
   box.dataset.urgency = card.urgency;
   box.setAttribute("role", "alertdialog");
   box.setAttribute(
@@ -59,11 +60,18 @@ function build(card: CardView): HTMLElement {
   head.appendChild(el("span", "dot"));
   head.appendChild(el("span", "card-title", card.title));
 
+  // Always-visible close: dismiss without opening the project.
+  const close = el("button", "alert-close", "✕");
+  close.type = "button";
+  close.title = t("close");
+  close.setAttribute("aria-label", t("closeAria"));
+  close.addEventListener("click", () => void dismissCard(cardId));
+  head.appendChild(close);
+
   const body = el("div", "card-body", card.body);
   const sub = el("div", "card-sub", card.subtitle);
 
   const actions = el("div", "actions");
-  const cardId = card.id;
   for (const a of card.actions) {
     const btn = el("button", a.id === "focus" ? "btn primary" : "btn", a.label);
     btn.addEventListener("click", async () => {

@@ -39,7 +39,29 @@ Claude Code hook (stdin JSON)
 2. **角落只用一个连续面板**，卡片间 0 间距。窗口矩形严格贴合面板，因此没有透明死区，不需要 `ignore_cursor_events` 或全局鼠标钩子。
 3. **hook 走 exec form**（`args` 字段），不经 shell。相比 PowerShell 版省掉 200–600ms 冷启动。
 
-## 构建
+## 安装（普通用户）
+
+无需 Rust / Node，直接下载最新 Release：
+
+```powershell
+iwr https://raw.githubusercontent.com/lucoo01/claudepop/master/install.ps1 -OutFile "$env:TEMP\claudepop-install.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
+```
+
+脚本会自动下载最新 Release 的 `claudepop.exe`，然后：
+
+1. 复制到 `%LOCALAPPDATA%\Programs\Claudepop`；
+2. 写入 Claude Code hooks；
+3. 注册开机自启；
+4. 启动守护进程。
+
+指定版本：加 `-Version v0.1.0`。
+
+**会移除旧的 `claude-notify` 条目**（Python 版 exe 和 PowerShell 版 `notify.ps1` 都识别），否则一次事件会弹两次。
+
+装完**重启 Claude Code 会话**（hooks 只对新会话加载）。
+
+## 构建（开发者）
 
 需要 Rust 1.77+、Node 18+、MSVC + Windows SDK、WebView2（Win11 自带）。
 
@@ -48,20 +70,15 @@ npm install
 npm run tauri:build     # 产物：src-tauri/target/release/claudepop.exe
 ```
 
-## 安装
+从源码安装（默认优先使用本地构建；找不到时自动下载 Release）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-会做三件事：写入 hooks、注册开机自启、启动守护进程。
-
-**会移除旧的 `claude-notify` 条目**（Python 版 exe 和 PowerShell 版 `notify.ps1` 都识别），否则一次事件会弹两次。
-
-装完**重启 Claude Code 会话**（hooks 只对新会话加载）。
+## 卸载
 
 ```powershell
-# 卸载
 powershell -ExecutionPolicy Bypass -File uninstall.ps1
 ```
 
@@ -110,3 +127,7 @@ cd src-tauri && cargo test   # 45 项：帧协议并发、规则引擎、transcr
 ```
 
 `CLAUDEPOP_CLAUDE_HOME` 可把 install/uninstall 指向临时目录，避免改动真实配置。
+
+## 许可证
+
+[MIT](LICENSE)

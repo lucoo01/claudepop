@@ -334,10 +334,10 @@ mod tests {
         let mut s = json!({
             "hooks": {
                 "Stop": [{"hooks": [
-                    {"type":"command","command":"C:/Users/admin/.local/bin/claude-notify.exe hook --event-type Stop"}
+                    {"type":"command","command":"C:/Users/example/.local/bin/claude-notify.exe hook --event-type Stop"}
                 ]}],
                 "Notification": [{"hooks": [
-                    {"type":"command","command":"powershell -File C:\\Users\\admin\\.claude\\hooks\\notify.ps1"}
+                    {"type":"command","command":"powershell -File C:\\Users\\example\\.claude\\hooks\\notify.ps1"}
                 ]}]
             }
         });
@@ -355,7 +355,7 @@ mod tests {
         let mut s = json!({
             "hooks": {
                 "SessionStart": [{"hooks": [
-                    {"type":"command","command":"node \"C:/Users/admin/claude-provider-switcher/provider-context.mjs\""}
+                    {"type":"command","command":"node \"C:/Users/example/claude-provider-switcher/provider-context.mjs\""}
                 ]}],
                 "Stop": [{"hooks": [
                     {"type":"command","command":"C:/tools/feishu-push.exe"}

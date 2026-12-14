@@ -8,12 +8,17 @@
 #   3. registers hooks and autostart against the installed copy
 #
 # Run:  powershell -ExecutionPolicy Bypass -File install.ps1
+#       powershell -ExecutionPolicy Bypass -File install.ps1 -FromRelease
 #       powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 
 [CmdletBinding()]
 param(
     [switch]$Uninstall,
     [switch]$NoAutostart,
+    # Download a published release instead of using a local build.
+    [switch]$FromRelease,
+    # Release tag to download (default: latest). Accepts "v0.1.0" or "0.1.0".
+    [string]$Version = 'latest',
     # Skip copying; register hooks against this path as-is.
     [string]$Exe,
     # Override the install directory.
@@ -34,7 +39,7 @@ try {
 }
 
 function Resolve-SourceExe {
-    param([string]$Given)
+    param([string]$Given, [switch]$Quiet)
     if ($Given) {
         if (-not (Test-Path $Given)) { throw "找不到可执行文件：$Given" }
         return (Resolve-Path $Given).Path
@@ -48,7 +53,29 @@ function Resolve-SourceExe {
     foreach ($c in $candidates) {
         if (Test-Path $c) { return (Resolve-Path $c).Path }
     }
-    throw "找不到 claudepop.exe。请先运行 `npm run tauri:build`，或用 -Exe 指定路径。"
+    if ($Quiet) { return $null }
+    throw "找不到 claudepop.exe。请先运行 `npm run tauri:build`，或用 -Exe 指定路径，或加 -FromRelease 下载已发布版本。"
+}
+
+# Download a release asset. Used by -FromRelease and whenever no local build
+# exists (the one-line install runs from a temp directory, so this is the path).
+function Get-ReleaseExe {
+    param([string]$Tag)
+    $repo = 'lucoo01/claudepop'
+    if ($Tag -and $Tag -ne 'latest') {
+        $clean = $Tag.TrimStart('v')
+        $url = "https://github.com/$repo/releases/download/v$clean/claudepop.exe"
+    } else {
+        $url = "https://github.com/$repo/releases/latest/download/claudepop.exe"
+    }
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "claudepop-$([guid]::NewGuid().ToString('N')).exe"
+    Write-Host "下载：$url" -ForegroundColor Cyan
+    try {
+        Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+    } catch {
+        throw "下载失败：$url`n$($_.Exception.Message)"
+    }
+    return $tmp
 }
 
 function Get-InstallDir {
@@ -83,7 +110,12 @@ if ($Uninstall) {
     exit 0
 }
 
-$source = Resolve-SourceExe -Given $Exe
+$downloaded = $false
+$source = Resolve-SourceExe -Given $Exe -Quiet
+if ($FromRelease -or -not $source) {
+    $source = Get-ReleaseExe -Tag $Version
+    $downloaded = $true
+}
 Write-Host "源可执行文件：$source" -ForegroundColor Cyan
 
 # Copy to a stable location unless we are already running from it.
@@ -94,6 +126,10 @@ if ($source -ne $installedExe) {
     Start-Sleep -Milliseconds 400
     Copy-Item -Path $source -Destination $installedExe -Force
     Write-Host "已安装到：$installedExe" -ForegroundColor Cyan
+}
+
+if ($downloaded -and (Test-Path $source)) {
+    Remove-Item -Path $source -Force -ErrorAction SilentlyContinue
 }
 
 & $installedExe install

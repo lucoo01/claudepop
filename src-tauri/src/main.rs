@@ -216,6 +216,7 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
         .manage(daemon::Pending(std::sync::Mutex::new(Vec::new())))
         .invoke_handler(tauri::generate_handler![
             daemon::dismiss,
+            daemon::restore_dedupe,
             daemon::alert_resize,
             daemon::panel_resize,
             daemon::focus_project,

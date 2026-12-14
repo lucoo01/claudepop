@@ -49,8 +49,10 @@ pub struct Surfaces {
     pub panel_count: Mutex<usize>,
     /// Epoch-millis of the last notice, for idle WebView teardown.
     pub last_activity_ms: std::sync::atomic::AtomicU64,
-    /// dedupe key → id of the card currently representing it, per surface.
-    pub keys: Mutex<std::collections::HashMap<String, String>>,
+    /// dedupe key → (card id, surface) currently representing it. The surface
+    /// is stored so a replacement updates the window the card already lives in,
+    /// even if the config moved that kind of card to the other surface.
+    pub keys: Mutex<std::collections::HashMap<String, (String, Surface)>>,
     /// Cards emitted before the webview registered its listener. Emitting into
     /// a webview that has not run its first script yet silently drops the
     /// event, so the first notice after a (re)create would vanish.

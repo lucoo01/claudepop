@@ -26,6 +26,8 @@ use crate::{pipe, spool, windows};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CardView {
     pub id: String,
+    /// Session+kind key used by the daemon's replace-on-duplicate logic.
+    pub dedupe_key: String,
     pub title: String,
     pub body: String,
     pub subtitle: String,
@@ -95,6 +97,7 @@ fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView
     };
     CardView {
         id: notice.id.clone(),
+        dedupe_key: rules::dedupe_key(notice),
         title: card.title,
         body: card.body,
         subtitle: card.subtitle,
@@ -171,11 +174,14 @@ pub fn handle_notice(app: &AppHandle, notice: Notice) {
             let previous = {
                 let state = app.state::<windows::Surfaces>();
                 let mut keys = state.keys.lock().unwrap_or_else(|p| p.into_inner());
-                keys.insert(key, card.id.clone())
+                keys.insert(key, (card.id.clone(), surface))
             };
 
             match previous {
-                Some(old_id) => replace(app, surface, &old_id, card),
+                // Update the window the card already lives in, even if the
+                // config changed which surface this kind uses. Otherwise the
+                // old card would stay on the other surface until dismissed.
+                Some((old_id, old_surface)) => replace(app, old_surface, &old_id, card),
                 None => {
                     // Beep only for a new card, not for an in-place update.
                     if card.urgency == "action" && config.sound {
@@ -383,6 +389,21 @@ pub fn panel_resize(app: AppHandle, visible: usize, overflow: bool) -> bool {
     true
 }
 
+/// Re-register the session+kind mapping for a card promoted back from the
+/// folded list. Eviction removed it; without restoring it, a later notice for
+/// the same session+kind would add a duplicate instead of replacing the card.
+#[tauri::command]
+pub fn restore_dedupe(app: AppHandle, key: String, id: String) -> bool {
+    let state = app.state::<windows::Surfaces>();
+    // Only the corner panel promotes folded cards, so the surface is Panel.
+    state
+        .keys
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(key, (id, windows::Surface::Panel));
+    true
+}
+
 /// Drop a card's dedupe entry so the next notice with the same session+kind is
 /// shown fresh rather than replacing a card that no longer exists.
 #[tauri::command]
@@ -390,7 +411,7 @@ pub fn dismiss(app: AppHandle, id: String, surface: String) -> bool {
     {
         let state = app.state::<windows::Surfaces>();
         let mut keys = state.keys.lock().unwrap_or_else(|p| p.into_inner());
-        keys.retain(|_, v| v != &id);
+        keys.retain(|_, (card_id, _)| card_id != &id);
     }
 
     // The alert holds at most one card, so it owns its own lifetime; the panel
@@ -559,10 +580,10 @@ pub fn flush_pending(app: AppHandle) -> usize {
         let previous = {
             let state = app.state::<windows::Surfaces>();
             let mut keys = state.keys.lock().unwrap_or_else(|p| p.into_inner());
-            keys.insert(key, card.id.clone())
+            keys.insert(key, (card.id.clone(), surface))
         };
         match previous {
-            Some(old_id) => replace(&app, surface, &old_id, card),
+            Some((old_id, old_surface)) => replace(&app, old_surface, &old_id, card),
             None => show(&app, surface, card),
         }
         shown += 1;

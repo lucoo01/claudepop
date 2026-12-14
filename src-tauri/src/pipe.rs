@@ -213,21 +213,32 @@ mod tests {
             .expect("bind test socket");
 
         let server = std::thread::spawn(move || {
-            let mut seen = HashSet::new();
-            let mut streams = Vec::new();
-            // Windows named pipes need accept() to be called to clear stale
-            // instances, so drain them all first, then read each to EOF.
+            let seen = std::sync::Arc::new(std::sync::Mutex::new(HashSet::new()));
+            let mut readers = Vec::new();
+            // Accept and read each connection as it arrives. Holding all 20
+            // accepted streams unread made this test intermittently deadlock
+            // on Windows named pipes.
             for _ in 0..CLIENTS {
-                streams.push(listener.accept().expect("accept"));
+                let mut s = listener.accept().expect("accept");
+                let seen = std::sync::Arc::clone(&seen);
+                readers.push(std::thread::spawn(move || {
+                    while let Ok(frame) = read_frame(&mut s) {
+                        let v: serde_json::Value = serde_json::from_slice(&frame).unwrap();
+                        let key = format!("{}-{}", v["c"], v["i"]);
+                        assert!(
+                            seen.lock().unwrap().insert(key),
+                            "duplicate or torn message"
+                        );
+                    }
+                }));
             }
-            for mut s in streams {
-                while let Ok(frame) = read_frame(&mut s) {
-                    let v: serde_json::Value = serde_json::from_slice(&frame).unwrap();
-                    let key = format!("{}-{}", v["c"], v["i"]);
-                    assert!(seen.insert(key), "duplicate or torn message");
-                }
+            for r in readers {
+                r.join().unwrap();
             }
-            seen
+            std::sync::Arc::try_unwrap(seen)
+                .unwrap()
+                .into_inner()
+                .unwrap()
         });
 
         let clients: Vec<_> = (0..CLIENTS)

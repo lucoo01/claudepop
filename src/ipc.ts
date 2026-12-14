@@ -6,6 +6,7 @@ export interface Action {
 
 export interface CardView {
   id: string;
+  dedupe_key: string;
   title: string;
   body: string;
   subtitle: string;

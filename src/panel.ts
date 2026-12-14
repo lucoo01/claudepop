@@ -123,7 +123,15 @@ async function dismiss(id: string): Promise<void> {
     entry.node.remove();
     // Promote a collapsed card into the freed slot.
     const promoted = collapsed.shift();
-    if (promoted) pushEntry(promoted);
+    if (promoted) {
+      pushEntry(promoted);
+      // Eviction removed its dedupe mapping; restore it so a later notice for
+      // the same session+kind replaces this card instead of duplicating it.
+      void invoke("restore_dedupe", {
+        key: promoted.dedupe_key,
+        id: promoted.id,
+      }).catch(() => {});
+    }
   } else {
     const ci = collapsed.findIndex((c) => c.id === id);
     if (ci >= 0) collapsed.splice(ci, 1);
@@ -268,6 +276,10 @@ export const ready: Promise<void> = Promise.all([
       const card = collapsed.shift();
       if (!card) break;
       pushEntry(card);
+      void invoke("restore_dedupe", {
+        key: card.dedupe_key,
+        id: card.id,
+      }).catch(() => {});
     }
     // Re-localise existing chrome; card titles come from Rust and update on the
     // next notice.

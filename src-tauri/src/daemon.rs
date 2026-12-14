@@ -161,6 +161,7 @@ fn replace(app: &AppHandle, surface: windows::Surface, old_id: &str, card: CardV
     }));
 }
 
+/// Deliver a card to a surface that is known to be ready.
 fn show(app: &AppHandle, surface: windows::Surface, card: CardView) {
     let id = card.id.clone();
     let label = surface_label(surface);
@@ -188,6 +189,9 @@ fn show(app: &AppHandle, surface: windows::Surface, card: CardView) {
 
     crate::logline!("show {id} on {label} title={:?}", card.title);
     emit_card(app, surface, card);
+    // The window may have been hidden by a previous dismissal; show it again
+    // through the retrying path so a swallowed `show` cannot strand the card.
+    windows::show_ready(app, surface);
 }
 
 /// Lay out the surface and push one card to it. Assumes the webview is ready.
@@ -208,10 +212,7 @@ fn emit_card(app: &AppHandle, surface: windows::Surface, card: CardView) {
 }
 
 fn surface_label(surface: windows::Surface) -> &'static str {
-    match surface {
-        windows::Surface::Panel => "panel",
-        windows::Surface::Alert => "alert",
-    }
+    windows::surface_label(surface)
 }
 
 /// Serve the pipe. Caller must have already guaranteed single instance.
@@ -350,6 +351,9 @@ pub fn frontend_ready(app: AppHandle, view: String) -> usize {
     if let Some(w) = app.get_webview_window(label) {
         let _ = w.show();
     }
+    // `show` right after webview init can be swallowed; retry via the window
+    // module, which owns the reliable show path.
+    windows::show_ready(&app, surface);
     crate::logline!("frontend_ready {label}, replayed {count}");
     count
 }

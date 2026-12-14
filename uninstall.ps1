@@ -1,4 +1,4 @@
-# Convenience wrapper: remove Claudepop's hooks and autostart entry.
+﻿# Convenience wrapper: remove Claudepop's hooks and autostart entry.
 # Equivalent to: powershell -File install.ps1 -Uninstall
 
 [CmdletBinding()]

@@ -33,6 +33,14 @@ pub enum Surface {
     Alert,
 }
 
+/// Window label for a surface. Shared with the daemon so both agree.
+pub fn surface_label(surface: Surface) -> &'static str {
+    match surface {
+        Surface::Panel => "panel",
+        Surface::Alert => "alert",
+    }
+}
+
 /// Tauri state: what each surface is currently showing.
 pub struct Surfaces {
     pub panel_count: Mutex<usize>,
@@ -168,13 +176,10 @@ pub fn layout_alert(app: &AppHandle) -> tauri::Result<()> {
 /// Show a surface without activating it.
 ///
 /// If the webview for this surface does not exist yet, it is created and left
-/// hidden: `reveal` returns `Ok`, but the caller's payload must be queued and
-/// emitted from `frontend_ready` instead. `show_now` reports which happened.
+/// hidden: `reveal` returns `Ok(false)`, and the caller must queue its payload
+/// until `frontend_ready` fires.
 pub fn reveal(app: &AppHandle, surface: Surface) -> tauri::Result<bool> {
-    let label = match surface {
-        Surface::Panel => "panel",
-        Surface::Alert => "alert",
-    };
+    let label = surface_label(surface);
     let existed = app.get_webview_window(label).is_some();
     match surface {
         Surface::Panel => ensure_panel(app)?,
@@ -186,6 +191,35 @@ pub fn reveal(app: &AppHandle, surface: Surface) -> tauri::Result<bool> {
         }
     }
     Ok(existed)
+}
+
+/// Show + position a surface that is already created.
+///
+/// `show()` immediately after building the window can be lost: the webview has
+/// not attached to the HWND yet, so the window is shown then re-hidden by the
+/// ongoing initialization. Retrying on later event-loop turns (rather than
+/// once) makes it reliable, and costs nothing when the first call works.
+pub fn show_ready(app: &AppHandle, surface: Surface) {
+    let label = surface_label(surface).to_string();
+    let app = app.clone();
+    // A short bounded retry: 6 attempts over ~600 ms is far longer than webview
+    // init ever takes, and stops as soon as the window is actually visible.
+    // Geometry is NOT touched here — the frontend owns it via `panel_resize`.
+    std::thread::spawn(move || {
+        for attempt in 0..6 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let Some(w) = app.get_webview_window(&label) else {
+                return;
+            };
+            let shown = w.show().is_ok() && w.is_visible().unwrap_or(false);
+            if shown {
+                return;
+            }
+            if attempt == 5 {
+                crate::logline!("{label}: show still not visible after 6 attempts");
+            }
+        }
+    });
 }
 
 /// The settings window is a normal, focusable window — it is only opened by an
@@ -207,11 +241,7 @@ pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
 
 /// Hide a surface once its stack is empty.
 pub fn conceal(app: &AppHandle, surface: Surface) {
-    let label = match surface {
-        Surface::Panel => "panel",
-        Surface::Alert => "alert",
-    };
-    if let Some(w) = app.get_webview_window(label) {
+    if let Some(w) = app.get_webview_window(surface_label(surface)) {
         let _ = w.hide();
     }
 }

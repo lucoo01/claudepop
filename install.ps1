@@ -1,10 +1,11 @@
-# Claudepop installer (thin wrapper).
+﻿# Claudepop installer.
 #
-# All the real logic lives in the executable so it can be unit-tested and reused
-# on other platforms. This script only:
-#   1. finds the built binary
-#   2. registers the hooks
-#   3. makes sure the daemon starts with the user's session
+# All hook-management logic lives in the executable so it can be unit-tested and
+# reused on other platforms. This script:
+#   1. locates the built binary
+#   2. installs it to a stable location (never `target/`, which `cargo clean`
+#      deletes — hooks pointing there would break on the next rebuild)
+#   3. registers hooks and autostart against the installed copy
 #
 # Run:  powershell -ExecutionPolicy Bypass -File install.ps1
 #       powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
@@ -13,23 +14,36 @@
 param(
     [switch]$Uninstall,
     [switch]$NoAutostart,
-    # Path to the executable; defaults to the release build in this repo.
-    [string]$Exe
+    # Skip copying; register hooks against this path as-is.
+    [string]$Exe,
+    # Override the install directory.
+    [string]$InstallDir
 )
 
 $ErrorActionPreference = 'Stop'
 
-function Resolve-Exe {
+# The executable writes UTF-8. Windows PowerShell decodes a child process's
+# output using [Console]::OutputEncoding, which defaults to the legacy code page
+# (936/GBK here) — so UTF-8 bytes would be re-encoded as garbage. Setting both
+# sides to UTF-8 keeps Chinese output readable.
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+} catch {
+    # Non-interactive host without a console: harmless to skip.
+}
+
+function Resolve-SourceExe {
     param([string]$Given)
     if ($Given) {
         if (-not (Test-Path $Given)) { throw "找不到可执行文件：$Given" }
         return (Resolve-Path $Given).Path
     }
     $candidates = @(
-        (Join-Path $PSScriptRoot 'target\release\claudepop.exe'),
         (Join-Path $PSScriptRoot 'src-tauri\target\release\claudepop.exe'),
-        (Join-Path $PSScriptRoot 'target\debug\claudepop.exe'),
-        (Join-Path $PSScriptRoot 'src-tauri\target\debug\claudepop.exe')
+        (Join-Path $PSScriptRoot 'target\release\claudepop.exe'),
+        (Join-Path $PSScriptRoot 'src-tauri\target\debug\claudepop.exe'),
+        (Join-Path $PSScriptRoot 'target\debug\claudepop.exe')
     )
     foreach ($c in $candidates) {
         if (Test-Path $c) { return (Resolve-Path $c).Path }
@@ -37,40 +51,74 @@ function Resolve-Exe {
     throw "找不到 claudepop.exe。请先运行 `npm run tauri:build`，或用 -Exe 指定路径。"
 }
 
-$exePath = Resolve-Exe -Given $Exe
-Write-Host "可执行文件：$exePath" -ForegroundColor Cyan
+function Get-InstallDir {
+    param([string]$Given)
+    if ($Given) { return $Given }
+    return (Join-Path $env:LOCALAPPDATA 'Programs\Claudepop')
+}
+
+$installDir = Get-InstallDir -Given $InstallDir
+$installedExe = Join-Path $installDir 'claudepop.exe'
 
 if ($Uninstall) {
-    & $exePath uninstall
+    # Prefer the installed copy, since its hooks are the ones registered.
+    $target = if (Test-Path $installedExe) { $installedExe } else { Resolve-SourceExe -Given $Exe }
+    & $target uninstall
     if ($LASTEXITCODE -ne 0) { throw "卸载 hooks 失败" }
 
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if (Test-Path $runKey) {
         Remove-ItemProperty -Path $runKey -Name 'Claudepop' -ErrorAction SilentlyContinue
     }
-    Write-Host "已移除 hooks 与开机自启。托盘进程若还在运行，请手动退出。" -ForegroundColor Yellow
+
+    Get-Process -Name 'claudepop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    # The binary must not be deleted while a process still holds it.
+    Start-Sleep -Milliseconds 500
+    if (Test-Path $installDir) {
+        Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    Write-Host "已移除 hooks、开机自启与安装目录。" -ForegroundColor Yellow
+    Write-Host "用户配置保留在 $env:APPDATA\claudepop（如需彻底清理请手动删除）。"
     exit 0
 }
 
-& $exePath install
-if ($LASTEXITCODE -ne 0) { throw "写入 hooks 失败" }
+$source = Resolve-SourceExe -Given $Exe
+Write-Host "源可执行文件：$source" -ForegroundColor Cyan
+
+# Copy to a stable location unless we are already running from it.
+if ($source -ne $installedExe) {
+    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    # A running daemon locks the file; stop it before replacing.
+    Get-Process -Name 'claudepop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 400
+    Copy-Item -Path $source -Destination $installedExe -Force
+    Write-Host "已安装到：$installedExe" -ForegroundColor Cyan
+}
+
+& $installedExe install
+# `$LASTEXITCODE` is unreliable for a GUI-subsystem binary: it can still hold a
+# previous native call's value. Ask the tool what it registered instead.
+& $installedExe status | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning "hooks 可能未正确写入，请检查：`"$installedExe`" status"
+}
 
 if (-not $NoAutostart) {
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
     # Quoted because the path may contain spaces.
-    Set-ItemProperty -Path $runKey -Name 'Claudepop' -Value "`"$exePath`""
+    Set-ItemProperty -Path $runKey -Name 'Claudepop' -Value "`"$installedExe`""
     Write-Host "已注册开机自启（HKCU Run）。" -ForegroundColor Cyan
 }
 
-# Start it now so the first notification works without a re-login.
 if (-not (Get-Process -Name 'claudepop' -ErrorAction SilentlyContinue)) {
-    Start-Process -FilePath $exePath -ArgumentList 'daemon' -WindowStyle Hidden
-    Start-Sleep -Milliseconds 400
+    Start-Process -FilePath $installedExe -ArgumentList 'daemon' -WindowStyle Hidden
+    Start-Sleep -Milliseconds 600
 }
 
 Write-Host ""
 Write-Host "完成。" -ForegroundColor Green
 Write-Host "重启 Claude Code 会话使 hooks 生效（hooks 只对新会话加载）。"
-Write-Host "自检：`"$exePath`" status"
-Write-Host "预览样式：`"$exePath`" demo"
+Write-Host "自检：`"$installedExe`" status"
+Write-Host "预览样式：`"$installedExe`" demo"

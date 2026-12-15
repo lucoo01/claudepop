@@ -195,12 +195,21 @@ pub fn install_update(app: AppHandle) -> Result<(), String> {
     if state.installing.swap(true, Ordering::SeqCst) {
         return Err("更新正在进行中".into());
     }
-    let target = std::env::current_exe()
-        .map_err(|e| format!("无法定位当前程序：{e}"))?;
+    let failure = |app: &AppHandle, message: String| -> Result<(), String> {
+        let state = app.state::<UpdateState>();
+        state.installing.store(false, Ordering::SeqCst);
+        Err(message)
+    };
+    let target = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(e) => {
+            let msg = format!("无法定位当前程序：{e}");
+            return failure(&app, msg);
+        }
+    };
     let dir = target.parent().unwrap_or_else(|| Path::new("."));
     if let Err(e) = probe_writable(dir) {
-        state.installing.store(false, Ordering::SeqCst);
-        return Err(e);
+        return failure(&app, e);
     }
     let cached = state
         .cached
@@ -276,30 +285,45 @@ fn download(info: &UpdateInfo, dest: &Path, app: &AppHandle) -> Result<(), Strin
     let mut buf = [0u8; 64 * 1024];
     let mut last_emit = Instant::now();
     emit_progress(app, "downloading", 0, total, "");
-    loop {
-        let n = reader
-            .read(&mut buf)
-            .map_err(|e| format!("下载中断：{e}"))?;
-        if n == 0 {
-            break;
+    let result = (|| -> Result<(), String> {
+        loop {
+            let n = reader
+                .read(&mut buf)
+                .map_err(|e| format!("下载中断：{e}"))?;
+            if n == 0 {
+                break;
+            }
+            file.write_all(&buf[..n])
+                .map_err(|e| format!("写入更新文件失败：{e}"))?;
+            downloaded += n as u64;
+            if last_emit.elapsed() >= Duration::from_millis(150) {
+                emit_progress(app, "downloading", downloaded, total, "");
+                last_emit = Instant::now();
+            }
         }
-        file.write_all(&buf[..n])
+        file.flush()
             .map_err(|e| format!("写入更新文件失败：{e}"))?;
-        downloaded += n as u64;
-        if last_emit.elapsed() >= Duration::from_millis(150) {
-            emit_progress(app, "downloading", downloaded, total, "");
-            last_emit = Instant::now();
-        }
-    }
-    file.flush()
-        .map_err(|e| format!("写入更新文件失败：{e}"))?;
+        Ok(())
+    })();
     drop(file);
-    if downloaded < MIN_DOWNLOAD_BYTES {
+    if let Err(e) = result {
+        let _ = std::fs::remove_file(dest);
+        return Err(e);
+    }
+    if downloaded < MIN_DOWNLOAD_BYTES || !starts_with_pe_header(dest) {
         let _ = std::fs::remove_file(dest);
         return Err("下载的文件异常，已取消更新".into());
     }
     emit_progress(app, "downloading", downloaded, total, "");
     Ok(())
+}
+
+fn starts_with_pe_header(path: &Path) -> bool {
+    let mut head = [0u8; 2];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .map(|_| &head == b"MZ")
+        .unwrap_or(false)
 }
 
 /// Helper mode: replace the old executable and restart the daemon.
@@ -321,24 +345,36 @@ pub fn apply_update_from_args(args: &[String]) -> ! {
         Err(_) => std::process::exit(1),
     };
     let target = PathBuf::from(&target);
-    let ok = copy_with_retry(&me, &target, Duration::from_secs(60)).is_ok();
+    let ok = replace_exe_with_retry(&me, &target, Duration::from_secs(60)).is_ok();
     if ok {
         spawn_daemon(&target);
         std::process::exit(0);
     }
+    // Could not replace the exe: restart the old copy so notifications do not
+    // silently stop until the user notices.
+    if target.is_file() {
+        spawn_daemon(&target);
+    }
     std::process::exit(1);
 }
 
-fn copy_with_retry(src: &Path, dest: &Path, timeout: Duration) -> std::io::Result<()> {
+/// Copy to a sibling temp file, then rename it over the target. Renaming
+/// avoids truncating the working exe if the copy fails partway through.
+fn replace_exe_with_retry(src: &Path, target: &Path, timeout: Duration) -> std::io::Result<()> {
+    let staged = target.with_extension("exe.new");
+    std::fs::copy(src, &staged)?;
     let deadline = Instant::now() + timeout;
     loop {
-        match std::fs::copy(src, dest) {
-            Ok(_) => return Ok(()),
+        match std::fs::rename(&staged, target) {
+            Ok(()) => return Ok(()),
             Err(e) if Instant::now() < deadline => {
                 let _ = e;
                 std::thread::sleep(Duration::from_millis(150));
             }
-            Err(e) => return Err(e),
+            Err(e) => {
+                let _ = std::fs::remove_file(&staged);
+                return Err(e);
+            }
         }
     }
 }
@@ -408,7 +444,6 @@ fn run_auto_check(app: &AppHandle) {
     }
     match check_latest_inner() {
         Ok(info) => {
-            state.last_check_ms.store(now, Ordering::Relaxed);
             *state.cached.lock().unwrap_or_else(|p| p.into_inner()) = Some(info.clone());
             crate::logline!(
                 "update check: current={} latest={} available={}",
@@ -418,18 +453,21 @@ fn run_auto_check(app: &AppHandle) {
             );
             if info.available {
                 let fresh = {
-                    let mut notified = state.notified.lock().unwrap_or_else(|p| p.into_inner());
-                    if *notified == info.latest {
-                        false
-                    } else {
-                        *notified = info.latest.clone();
-                        true
-                    }
+                    let notified = state.notified.lock().unwrap_or_else(|p| p.into_inner());
+                    *notified != info.latest
                 };
                 if fresh {
-                    crate::daemon::show_update_available(app, &info);
+                    if crate::daemon::show_update_available(app, &info) {
+                        *state.notified.lock().unwrap_or_else(|p| p.into_inner()) =
+                            info.latest.clone();
+                    } else {
+                        // Suppressed by do-not-disturb / pause: do not update
+                        // last_check_ms so the next hourly tick retries the card.
+                        return;
+                    }
                 }
             }
+            state.last_check_ms.store(now, Ordering::Relaxed);
         }
         Err(e) => crate::logline!("update check failed: {e}"),
     }

@@ -113,15 +113,16 @@ fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView
 }
 
 /// Corner card announcing a newer release. Clicking it opens Settings, where
-/// the update can be installed with one button.
-pub fn show_update_available(app: &AppHandle, info: &crate::update::UpdateInfo) {
+/// the update can be installed with one button. Returns false when suppressed
+/// by do-not-disturb rules so the caller retries later.
+pub fn show_update_available(app: &AppHandle, info: &crate::update::UpdateInfo) -> bool {
     let config = Config::load();
     let plat = platform::current();
     if now_ms() < config.paused_until_ms
         || config.in_quiet_hours(plat.local_minutes())
         || (config.respect_shell_state && (plat.shell_suppressed() || plat.focus_assist()))
     {
-        return;
+        return false;
     }
     let lang = Lang::from_config(&config);
     let s = i18n::strings(lang);
@@ -146,6 +147,7 @@ pub fn show_update_available(app: &AppHandle, info: &crate::update::UpdateInfo) 
         click_action: "settings".to_string(),
     };
     show(app, windows::Surface::Panel, card);
+    true
 }
 
 /// Queue of notices deferred by the rules engine, shown when the shell quiets.

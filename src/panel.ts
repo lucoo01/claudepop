@@ -121,9 +121,13 @@ function buildCard(card: CardView): HTMLElement {
 
 async function openProject(card: CardView): Promise<void> {
   try {
-    await invoke<boolean>("focus_project", { cwd: card.cwd });
+    if (card.click_action === "settings") {
+      await invoke("open_settings");
+    } else {
+      await invoke<boolean>("focus_project", { cwd: card.cwd });
+    }
   } catch (e) {
-    console.error("focus_project failed", e);
+    console.error("card click failed", e);
   }
   await dismiss(card.id);
 }

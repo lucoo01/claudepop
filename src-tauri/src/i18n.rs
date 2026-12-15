@@ -38,6 +38,10 @@ pub struct Strings {
     pub demo_info_body: &'static str,
     pub demo_action_title: &'static str,
     pub demo_action_body: &'static str,
+
+    pub update_title: &'static str,
+    pub update_body: &'static str,
+    pub update_subtitle: &'static str,
 }
 
 static ZH: Strings = Strings {
@@ -66,6 +70,10 @@ static ZH: Strings = Strings {
     demo_info_body: "已修复 **3 处空指针**，测试通过。\n\n- 改动 4 个文件\n- 新增 2 个测试\n\n```bash\ncargo test\n```",
     demo_action_title: "需要你授权",
     demo_action_body: "Bash: `git push --force origin main`\n\n> 这会覆盖远端历史，请确认。",
+
+    update_title: "发现新版本",
+    update_body: "新版本 v{latest} 已发布（当前 v{current}）。点击卡片打开设置，一键更新。",
+    update_subtitle: "软件更新",
 };
 
 static EN: Strings = Strings {
@@ -94,6 +102,10 @@ static EN: Strings = Strings {
     demo_info_body: "Fixed **3 null-pointer issues**; tests pass.\n\n- 4 files changed\n- 2 tests added\n\n```bash\ncargo test\n```",
     demo_action_title: "Permission needed",
     demo_action_body: "Bash: `git push --force origin main`\n\n> This rewrites remote history; please confirm.",
+
+    update_title: "Update available",
+    update_body: "Version {latest} is out (you have {current}). Click to open Settings and update.",
+    update_subtitle: "Software update",
 };
 
 pub fn strings(lang: Lang) -> &'static Strings {

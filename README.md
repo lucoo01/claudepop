@@ -70,9 +70,9 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 3. 注册开机自启；
 4. 启动守护进程。
 
-指定版本：加 `-Version v0.2.3`。
+指定版本：加 `-Version v0.2.4`。
 
-**更新到新版**：再次运行上面两条命令即可。脚本会停止旧守护进程、替换 exe、重写 hooks 并启动新版，`config.json` 中的设置会保留。
+**更新到新版**：程序默认每 24 小时自动检查一次 GitHub Releases，发现新版本会在角落弹出提醒；也可以打开 **设置 → 系统 → 软件更新**，点击「检查更新」并「立即更新」，下载后自动替换并重启守护进程，`config.json` 设置保留。也可以再次运行上面两条安装命令手动更新。
 
 **会移除旧的 `claude-notify` 条目**（Python 版 exe 和 PowerShell 版 `notify.ps1` 都识别），否则一次事件会弹两次。
 
@@ -132,7 +132,7 @@ claudepop uninstall    # 移除自身与旧通知器条目
 - **外观**：主题（跟随系统 / 浅色 / 深色）、语言（跟随系统 / 中文 / English）。
 - **通知**：完成通知位置、操作卡居中、完成卡片停留时长、最大可见条数、提示音、前台延迟、闲置回收。
 - **位置与勿扰**：面板四角、尊重全屏与勿扰、勿扰时段、静音项目增删。
-- **系统**：开机自启、恢复默认设置、版本与项目链接。
+- **系统**：开机自启、自动检查更新、检查更新 / 立即更新、恢复默认设置、版本与项目链接。
 
 修改立即生效，无需重启。语言切换会同步卡片标题、托盘菜单与设置窗口标题。
 
@@ -157,7 +157,7 @@ GUI 子系统程序不输出到终端，排查问题看这个文件。
 ## 测试
 
 ```bash
-cd src-tauri && cargo test   # 55 项：帧协议并发、规则引擎、i18n、勿扰时段、transcript 解析、settings 合并
+cd src-tauri && cargo test   # 58 项：帧协议并发、规则引擎、i18n、勿扰时段、transcript 解析、settings 合并、版本比较
 ```
 
 `CLAUDEPOP_CLAUDE_HOME` 可把 install/uninstall 指向临时目录，避免改动真实配置。

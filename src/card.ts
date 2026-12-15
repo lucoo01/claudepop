@@ -26,7 +26,7 @@ export function projectBadge(card: CardView): HTMLElement {
 
 /** Full working directory next to the project pill, truncated by CSS. */
 export function pathLine(card: CardView): HTMLElement {
-  const path = el("span", "card-path", card.cwd || projectLabel(card));
+  const path = el("span", "card-path", card.cwd || "");
   path.title = card.cwd;
   return path;
 }

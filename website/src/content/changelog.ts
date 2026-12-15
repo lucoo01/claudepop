@@ -5,6 +5,20 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.2.4",
+      date: "2026-12-15",
+      title: "自动检查更新与一键升级",
+      body: "不用再手动重装。程序会自己检查新版本，发现后提醒你，设置里点一下即可完成升级。",
+      bullets: [
+        "默认每 24 小时检查一次 GitHub Releases，新版本在角落弹出卡片提醒。",
+        "设置 → 系统 → 软件更新：查看当前版本、检查更新、显示下载进度并一键替换重启。",
+        "自动检查可在设置中关闭；配置与 hooks 在更新后保持不变。",
+        "修复右下角通知被 Windows 任务栏遮挡的问题。",
+      ],
+      href: `${REPO}/releases/tag/v0.2.4`,
+      compare: `${REPO}/compare/v0.2.3...v0.2.4`,
+    },
+    {
       version: "v0.2.1",
       date: "2026-12-14",
       title: "对话标题、Markdown 正文与展开卡片",
@@ -45,6 +59,20 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.2.4",
+      date: "2026-12-15",
+      title: "Auto-update checks and one-click upgrades",
+      body: "No more reinstalling by hand. Claudepop checks for new versions on its own, tells you when one is out, and upgrades with a click in Settings.",
+      bullets: [
+        "Checks GitHub Releases every 24 hours by default; new versions appear as a corner card.",
+        "Settings → System → Software update: current version, check, download progress, and one-click replace + restart.",
+        "Auto-check can be turned off; config and hooks survive the update.",
+        "Fixed corner notifications being hidden behind the Windows taskbar.",
+      ],
+      href: `${REPO}/releases/tag/v0.2.4`,
+      compare: `${REPO}/compare/v0.2.3...v0.2.4`,
+    },
     {
       version: "v0.2.1",
       date: "2026-12-14",

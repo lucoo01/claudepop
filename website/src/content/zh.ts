@@ -30,7 +30,7 @@ export const zh: Dictionary = {
       "把通知从终端搬到桌面。完成时角落里轻轻一瞥，需要授权时正中拦下——位置、时长、打扰规则，全由你决定。",
     primaryCta: "一键安装",
     secondaryCta: "在 GitHub 看源码",
-    meta: "v0.2.1 · Windows 11 已实测 · MIT · 常驻内存约 26 MB",
+    meta: "v0.2.4 · Windows 11 已实测 · MIT · 常驻内存约 26 MB",
     platform:
       "Windows 11 已实测；Windows 10 需 WebView2，未实测；macOS / Linux 尚未实现。",
     scroll: "向下看它怎么工作",
@@ -198,6 +198,12 @@ export const zh: Dictionary = {
         body: "跟随项目窗口所在屏幕，四角可选。角落面板是一整块连续卡片，没有透明死区。",
         visual: "position",
       },
+      {
+        kicker: "07 / 更新",
+        title: "自动检查，一键更新",
+        body: "默认每 24 小时检查一次 GitHub Releases，发现新版本在角落提醒；设置里点一下就能下载、替换并重启，不用手动重装。",
+        visual: "update",
+      },
     ],
   },
   how: {
@@ -270,7 +276,7 @@ export const zh: Dictionary = {
         title: "系统",
         rows: [
           { label: "开机自启", hint: "开", on: true },
-          { label: "版本", hint: "v0.2.1", on: true },
+          { label: "版本", hint: "v0.2.4", on: true },
         ],
       },
     ],
@@ -297,7 +303,7 @@ export const zh: Dictionary = {
     copied: "已复制",
     copyFailed: "复制失败，请手动选择",
     note: "脚本会移除旧的 claude-notify 条目，避免一次事件弹两次。",
-    pin: "指定版本：在第二条命令末尾加 -Version v0.2.1。",
+    pin: "指定版本：在第二条命令末尾加 -Version v0.2.4。",
     directLabel: "只想下载 exe？",
     direct: "下载 claudepop.exe",
     directNote: "不会自动写入 hooks。",
@@ -338,7 +344,7 @@ export const zh: Dictionary = {
       },
       {
         q: "怎么更新？",
-        a: "再运行一次安装命令。脚本会停止旧进程、替换 exe、重写 hooks，config.json 中的设置会保留。",
+        a: "程序默认每 24 小时自动检查 GitHub Releases，有新版本会在角落弹出提醒；打开设置 → 系统 → 软件更新，点「立即更新」即可下载、替换并重启。也可以再次运行安装命令手动更新，config.json 里的设置都会保留。",
       },
       {
         q: "怎么卸载？",
@@ -378,7 +384,7 @@ export const zh: Dictionary = {
     sections: [
       {
         title: "应用本身",
-        body: "Claudepop 不上传通知内容或使用数据。hook 的输入、transcript 的读取、去重与卡片渲染都在本机完成。",
+        body: "Claudepop 不上传通知内容或使用数据。hook 的输入、transcript 的读取、去重与卡片渲染都在本机完成。自动检查更新会向 GitHub Releases 查询版本信息；安装更新时会从 GitHub 下载新的可执行文件。",
       },
       {
         title: "官网",

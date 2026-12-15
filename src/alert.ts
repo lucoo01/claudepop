@@ -91,7 +91,11 @@ function build(card: CardView): HTMLElement {
     btn.addEventListener("click", async () => {
       if (a.id === "focus") {
         try {
-          await invoke<boolean>("focus_project", { cwd: card.cwd });
+          if (card.click_action === "settings") {
+            await invoke("open_settings");
+          } else {
+            await invoke<boolean>("focus_project", { cwd: card.cwd });
+          }
         } catch (e) {
           console.error(e);
         }

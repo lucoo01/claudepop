@@ -15,6 +15,7 @@ export interface CardView {
   cwd: string;
   ttl_ms: number;
   actions: Action[];
+  click_action: string;
 }
 
 /** Element helper that never returns null, so callers stay linear. */

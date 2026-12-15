@@ -18,6 +18,7 @@ mod platform;
 mod rules;
 mod spool;
 mod tray;
+mod update;
 mod win_style;
 mod windows;
 
@@ -161,6 +162,8 @@ fn main() {
         Some("daemon") => run_daemon(),
         Some("demo") => run_demo(),
         Some("--settings") | Some("settings") => run_settings(),
+        // Internal helper spawned by an update: replace the exe and restart.
+        Some("apply-update") => update::apply_update_from_args(&args[1..]),
         Some("--help") | Some("-h") | None => {
             print_help();
             std::process::exit(0);
@@ -214,6 +217,7 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
         .manage(windows::Surfaces::default())
         .manage(daemon::Pending(std::sync::Mutex::new(Vec::new())))
+        .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             daemon::dismiss,
             daemon::restore_dedupe,
@@ -228,6 +232,10 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
             daemon::reset_config,
             daemon::get_autostart,
             daemon::set_autostart,
+            daemon::open_settings,
+            update::check_update,
+            update::get_update_status,
+            update::install_update,
         ])
 }
 

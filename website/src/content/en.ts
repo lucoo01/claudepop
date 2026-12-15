@@ -30,7 +30,7 @@ export const en: Dictionary = {
       "Claudepop moves Claude Code notifications out of the terminal and onto your desktop — a quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
     primaryCta: "Install in one line",
     secondaryCta: "View source on GitHub",
-    meta: "v0.2.1 · Tested on Windows 11 · MIT · ~26 MB resident",
+    meta: "v0.2.4 · Tested on Windows 11 · MIT · ~26 MB resident",
     platform:
       "Tested on Windows 11. Windows 10 needs WebView2 and is untested. macOS / Linux are not implemented yet.",
     scroll: "See how it works",
@@ -198,6 +198,12 @@ export const en: Dictionary = {
         body: "Cards follow the project window's screen and can sit in any corner. The corner panel is one continuous surface — no transparent dead zones.",
         visual: "position",
       },
+      {
+        kicker: "07 / Updates",
+        title: "Auto-checked, one-click update",
+        body: "Checks GitHub Releases every 24 hours by default and flags new versions in the corner. One click in Settings downloads, replaces and restarts — no manual reinstall.",
+        visual: "update",
+      },
     ],
   },
   how: {
@@ -270,7 +276,7 @@ export const en: Dictionary = {
         title: "System",
         rows: [
           { label: "Launch at login", hint: "On", on: true },
-          { label: "Version", hint: "v0.2.1", on: true },
+          { label: "Version", hint: "v0.2.4", on: true },
         ],
       },
     ],
@@ -297,7 +303,7 @@ export const en: Dictionary = {
     copied: "Copied",
     copyFailed: "Copy failed — select the command manually",
     note: "The script removes old claude-notify entries so one event doesn't fire twice.",
-    pin: "Pin a version: append -Version v0.2.1 to the second command.",
+    pin: "Pin a version: append -Version v0.2.4 to the second command.",
     directLabel: "Only want the exe?",
     direct: "Download claudepop.exe",
     directNote: "This does not write hooks.",
@@ -339,7 +345,7 @@ export const en: Dictionary = {
       },
       {
         q: "How do I update?",
-        a: "Run the install command again. It stops the old process, replaces the exe, rewrites hooks, and keeps your config.json settings.",
+        a: "Claudepop checks GitHub Releases every 24 hours by default and shows a corner card when a new version is available. Open Settings → System → Software update and click Update now to download, replace and restart. You can also run the install command again; config.json is preserved either way.",
       },
       {
         q: "How do I uninstall?",
@@ -380,7 +386,7 @@ export const en: Dictionary = {
     sections: [
       {
         title: "The app",
-        body: "Claudepop does not upload notification content or usage data. Hook input, transcript reads, dedupe, and card rendering all happen locally.",
+        body: "Claudepop does not upload notification content or usage data. Hook input, transcript reads, dedupe, and card rendering all happen locally. Automatic update checks query version information from GitHub Releases; installing an update downloads the new executable from GitHub.",
       },
       {
         title: "This website",

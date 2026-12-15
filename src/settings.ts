@@ -4,6 +4,7 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { el } from "./ipc";
 import { applyTheme } from "./theme";
@@ -27,6 +28,23 @@ interface Config {
   quiet_hours_enabled: boolean;
   quiet_start: string;
   quiet_end: string;
+  auto_update_check: boolean;
+}
+
+interface UpdateInfo {
+  current: string;
+  latest: string;
+  available: boolean;
+  notes: string;
+  published_at: string;
+  download_url: string;
+}
+
+interface UpdateProgress {
+  stage: string;
+  downloaded: number;
+  total: number;
+  message: string;
 }
 
 const app = document.getElementById("app")!;
@@ -399,7 +417,12 @@ function renderPosition(cfg: Config, panel: HTMLElement): void {
   panel.appendChild(muted);
 }
 
-function renderSystem(ui: UiState, autostart: boolean, panel: HTMLElement): void {
+function renderSystem(
+  cfg: Config,
+  ui: UiState,
+  autostart: boolean,
+  panel: HTMLElement,
+): void {
   const toggle = checkbox(autostart, (v) => {
     void invoke("set_autostart", { enabled: v })
       .then(() => showStatus(t("saved"), false))
@@ -411,6 +434,117 @@ function renderSystem(ui: UiState, autostart: boolean, panel: HTMLElement): void
   panel.appendChild(
     row(t("autostartLabel"), t("autostartHint"), toggle),
   );
+  panel.appendChild(
+    row(
+      t("autoUpdateLabel"),
+      t("autoUpdateHint"),
+      checkbox(cfg.auto_update_check, (v) => {
+        cfg.auto_update_check = v;
+        void save(cfg);
+      }),
+    ),
+  );
+
+  const updateBox = el("div", "block");
+  const updateHead = el("div", "block-head");
+  updateHead.append(
+    el("span", undefined, t("updateLabel")),
+    el("small", undefined, t("updateHint")),
+  );
+  const updateActions = el("div", "update-actions");
+  const checkBtn = button(t("checkUpdate"), "btn ghost");
+  const installBtn = button(t("installUpdate"), "btn primary");
+  installBtn.hidden = true;
+  const progressEl = el("progress", "update-progress");
+  progressEl.hidden = true;
+  const updateStatus = el(
+    "div",
+    "hint update-status",
+    t("updateCurrent", { version: ui.version }),
+  );
+  updateActions.append(checkBtn, installBtn);
+  updateBox.append(updateHead, updateActions, progressEl, updateStatus);
+  panel.appendChild(updateBox);
+
+  const showInfo = (info: UpdateInfo): void => {
+    updateStatus.classList.remove("error");
+    if (info.available) {
+      updateStatus.textContent = t("updateAvailable", {
+        latest: info.latest,
+        current: info.current,
+      });
+      installBtn.hidden = false;
+    } else {
+      updateStatus.textContent = t("updateLatest", {
+        version: info.current,
+      });
+      installBtn.hidden = true;
+    }
+  };
+
+  void invoke<UpdateInfo | null>("get_update_status")
+    .then((info) => {
+      if (info) showInfo(info);
+    })
+    .catch(() => {});
+
+  checkBtn.addEventListener("click", async () => {
+    checkBtn.disabled = true;
+    updateStatus.classList.remove("error");
+    updateStatus.textContent = t("updateChecking");
+    try {
+      const info = await invoke<UpdateInfo>("check_update");
+      showInfo(info);
+    } catch (e) {
+      updateStatus.textContent = t("updateFailed", { error: String(e) });
+      updateStatus.classList.add("error");
+    } finally {
+      checkBtn.disabled = false;
+    }
+  });
+
+  installBtn.addEventListener("click", async () => {
+    installBtn.disabled = true;
+    checkBtn.disabled = true;
+    updateStatus.classList.remove("error");
+    updateStatus.textContent = t("updateStarting");
+    try {
+      await invoke("install_update");
+    } catch (e) {
+      installBtn.disabled = false;
+      checkBtn.disabled = false;
+      updateStatus.textContent = t("updateFailed", { error: String(e) });
+      updateStatus.classList.add("error");
+    }
+  });
+
+  void listen<UpdateProgress>("update-progress", (event) => {
+    const p = event.payload;
+    if (p.stage === "downloading") {
+      progressEl.hidden = false;
+      progressEl.max = p.total || 1;
+      progressEl.value = p.downloaded;
+      if (p.total > 0) {
+        const percent = Math.min(100, Math.round((p.downloaded / p.total) * 100));
+        updateStatus.textContent = t("updateDownloadingPct", { percent });
+      } else {
+        updateStatus.textContent = t("updateDownloading");
+      }
+    } else if (p.stage === "installing") {
+      progressEl.hidden = false;
+      progressEl.max = 1;
+      progressEl.value = 1;
+      updateStatus.textContent = t("updateInstalling");
+      installBtn.disabled = true;
+      checkBtn.disabled = true;
+    } else if (p.stage === "error") {
+      progressEl.hidden = true;
+      updateStatus.textContent = t("updateFailed", { error: p.message });
+      updateStatus.classList.add("error");
+      installBtn.disabled = false;
+      checkBtn.disabled = false;
+    }
+  });
 
   const reset = button(t("resetButton"), "btn danger");
   const confirm = el("div", "confirm");
@@ -507,7 +641,7 @@ async function main(): Promise<void> {
       label: t("tabSystem"),
       title: t("sectionSystem"),
       desc: t("systemDesc"),
-      render: (panel) => renderSystem(ui, autostart, panel),
+      render: (panel) => renderSystem(cfg, ui, autostart, panel),
     },
   ];
 

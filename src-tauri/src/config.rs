@@ -44,6 +44,8 @@ pub struct Config {
     pub quiet_start: String,
     /// `HH:MM`, local time.
     pub quiet_end: String,
+    /// Check GitHub Releases for a newer version once every 24 hours.
+    pub auto_update_check: bool,
 }
 
 impl Default for Config {
@@ -65,6 +67,7 @@ impl Default for Config {
             quiet_hours_enabled: false,
             quiet_start: "22:00".to_string(),
             quiet_end: "07:00".to_string(),
+            auto_update_check: true,
         }
     }
 }
@@ -179,6 +182,7 @@ mod tests {
         assert_eq!(c.info_ttl_ms, 6000);
         assert_eq!(c.max_visible, 4);
         assert_eq!(c.panel_corner, "bottom-right");
+        assert!(c.auto_update_check);
     }
 
     #[test]

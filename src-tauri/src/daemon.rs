@@ -36,6 +36,8 @@ pub struct CardView {
     pub cwd: String,
     pub ttl_ms: u64,
     pub actions: Vec<Action>,
+    /// What clicking the card does: `focus` (default) or `settings`.
+    pub click_action: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,7 +108,44 @@ fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView
         cwd: notice.cwd.clone(),
         ttl_ms,
         actions,
+        click_action: "focus".to_string(),
     }
+}
+
+/// Corner card announcing a newer release. Clicking it opens Settings, where
+/// the update can be installed with one button.
+pub fn show_update_available(app: &AppHandle, info: &crate::update::UpdateInfo) {
+    let config = Config::load();
+    let plat = platform::current();
+    if now_ms() < config.paused_until_ms
+        || config.in_quiet_hours(plat.local_minutes())
+        || (config.respect_shell_state && (plat.shell_suppressed() || plat.focus_assist()))
+    {
+        return;
+    }
+    let lang = Lang::from_config(&config);
+    let s = i18n::strings(lang);
+    let body = s
+        .update_body
+        .replace("{latest}", &info.latest)
+        .replace("{current}", &info.current);
+    let card = CardView {
+        id: format!("update-{}-{}", info.latest, now_ms()),
+        dedupe_key: format!("update:{}", info.latest),
+        title: s.update_title.to_string(),
+        body,
+        subtitle: s.update_subtitle.to_string(),
+        urgency: "info".to_string(),
+        project: "Claudepop".to_string(),
+        cwd: String::new(),
+        ttl_ms: 12_000,
+        actions: vec![Action {
+            id: "dismiss".to_string(),
+            label: s.action_dismiss.to_string(),
+        }],
+        click_action: "settings".to_string(),
+    };
+    show(app, windows::Surface::Panel, card);
 }
 
 /// Queue of notices deferred by the rules engine, shown when the shell quiets.
@@ -283,6 +322,7 @@ pub fn run(app: AppHandle) -> anyhow::Result<()> {
     });
 
     spawn_maintenance(app.clone());
+    crate::update::spawn_auto_checker(app.clone());
 
     Ok(())
 }
@@ -443,6 +483,12 @@ pub fn focus_project(app: AppHandle, cwd: String) -> bool {
 #[tauri::command]
 pub fn get_config() -> Config {
     Config::load()
+}
+
+/// Open the settings window from a card or tray action.
+#[tauri::command]
+pub fn open_settings(app: AppHandle) -> bool {
+    crate::windows::open_settings(&app).is_ok()
 }
 
 /// Called by each surface once its listeners are attached. This is the moment

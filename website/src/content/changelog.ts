@@ -5,6 +5,17 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.2.7",
+      date: "2026-12-15",
+      title: "位置选项对齐：屏幕中央两处都可选",
+      body: "修复「位置与勿扰」页找不到屏幕中央选项的问题，两处位置下拉现保持一致。",
+      bullets: [
+        "「位置与勿扰 → 面板位置」新增「屏幕中央」选项，与通知页同步。",
+      ],
+      href: `${REPO}/releases/tag/v0.2.7`,
+      compare: `${REPO}/compare/v0.2.6...v0.2.7`,
+    },
+    {
       version: "v0.2.6",
       date: "2026-12-15",
       title: "自由拖动、透明度与更多显示位置",
@@ -73,6 +84,17 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.2.7",
+      date: "2026-12-15",
+      title: "Position options aligned: centre available in both places",
+      body: "Fixed the missing centre-screen option on the Position page; both position dropdowns now match.",
+      bullets: [
+        "Added Screen centre to the panel position dropdown, kept in sync with the notification page.",
+      ],
+      href: `${REPO}/releases/tag/v0.2.7`,
+      compare: `${REPO}/compare/v0.2.6...v0.2.7`,
+    },
     {
       version: "v0.2.6",
       date: "2026-12-15",

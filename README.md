@@ -70,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 3. 注册开机自启；
 4. 启动守护进程。
 
-指定版本：加 `-Version v0.2.6`。
+指定版本：加 `-Version v0.2.7`。
 
 **更新到新版**：程序默认每 24 小时自动检查一次 GitHub Releases，发现新版本会在角落弹出提醒；也可以打开 **设置 → 系统 → 软件更新**，点击「检查更新」并「立即更新」，下载后自动替换并重启守护进程，`config.json` 设置保留。也可以再次运行上面两条安装命令手动更新。
 

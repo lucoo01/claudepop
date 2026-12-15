@@ -338,6 +338,7 @@ function renderNotifications(cfg: Config, panel: HTMLElement): void {
 function renderPosition(cfg: Config, panel: HTMLElement): void {
   const panelCorner = select(
     [
+      ["center", t("infoCenter")],
       ["top-center", t("cornerTopCenter")],
       ["bottom-center", t("cornerBottomCenter")],
       ["top-left", t("cornerTopLeft")],
@@ -345,14 +346,17 @@ function renderPosition(cfg: Config, panel: HTMLElement): void {
       ["bottom-left", t("cornerBottomLeft")],
       ["bottom-right", t("cornerBottomRight")],
     ],
-    cfg.panel_corner,
+    cfg.info_position === "center" ? "center" : cfg.panel_corner,
     (v) => {
-      cfg.panel_corner = v;
-      if (infoPositionSelect && infoPositionSelect.value !== "center") {
-        infoPositionSelect.value = v;
+      if (v === "center") {
+        cfg.info_position = "center";
+      } else {
+        cfg.info_position = "corner";
+        cfg.panel_corner = v;
+        // Choosing a corner resets any dragged position.
+        cfg.panel_pos = null;
       }
-      // Choosing a corner resets any dragged position.
-      cfg.panel_pos = null;
+      if (infoPositionSelect) infoPositionSelect.value = v;
       void save(cfg);
     },
   );

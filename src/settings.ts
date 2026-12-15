@@ -56,6 +56,8 @@ app.appendChild(root);
 
 let statusEl: HTMLElement | null = null;
 let statusTimer: number | null = null;
+let infoPositionSelect: HTMLSelectElement | null = null;
+let panelCornerSelect: HTMLSelectElement | null = null;
 
 function showStatus(text: string, error: boolean): void {
   if (!statusEl) return;
@@ -243,22 +245,33 @@ function renderAppearance(cfg: Config, panel: HTMLElement): void {
 }
 
 function renderNotifications(cfg: Config, panel: HTMLElement): void {
+  const infoPosition = select(
+    [
+      ["center", t("infoCenter")],
+      ["top-center", t("cornerTopCenter")],
+      ["bottom-center", t("cornerBottomCenter")],
+      ["top-left", t("cornerTopLeft")],
+      ["top-right", t("cornerTopRight")],
+      ["bottom-left", t("cornerBottomLeft")],
+      ["bottom-right", t("cornerBottomRight")],
+    ],
+    cfg.info_position === "center" ? "center" : cfg.panel_corner,
+    (v) => {
+      if (v === "center") {
+        cfg.info_position = "center";
+      } else {
+        cfg.info_position = "corner";
+        cfg.panel_corner = v;
+        // Choosing a corner resets any dragged position.
+        cfg.panel_pos = null;
+      }
+      if (panelCornerSelect) panelCornerSelect.value = cfg.panel_corner;
+      void save(cfg);
+    },
+  );
+  infoPositionSelect = infoPosition;
   panel.appendChild(
-    row(
-      t("infoPositionLabel"),
-      t("infoPositionHint"),
-      select(
-        [
-          ["corner", t("infoCorner")],
-          ["center", t("infoCenter")],
-        ],
-        cfg.info_position,
-        (v) => {
-          cfg.info_position = v;
-          void save(cfg);
-        },
-      ),
-    ),
+    row(t("infoPositionLabel"), t("infoPositionHint"), infoPosition),
   );
   panel.appendChild(
     row(
@@ -323,26 +336,29 @@ function renderNotifications(cfg: Config, panel: HTMLElement): void {
 }
 
 function renderPosition(cfg: Config, panel: HTMLElement): void {
+  const panelCorner = select(
+    [
+      ["top-center", t("cornerTopCenter")],
+      ["bottom-center", t("cornerBottomCenter")],
+      ["top-left", t("cornerTopLeft")],
+      ["top-right", t("cornerTopRight")],
+      ["bottom-left", t("cornerBottomLeft")],
+      ["bottom-right", t("cornerBottomRight")],
+    ],
+    cfg.panel_corner,
+    (v) => {
+      cfg.panel_corner = v;
+      if (infoPositionSelect && infoPositionSelect.value !== "center") {
+        infoPositionSelect.value = v;
+      }
+      // Choosing a corner resets any dragged position.
+      cfg.panel_pos = null;
+      void save(cfg);
+    },
+  );
+  panelCornerSelect = panelCorner;
   panel.appendChild(
-    row(
-      t("panelCornerLabel"),
-      t("panelCornerHint"),
-      select(
-        [
-          ["bottom-right", t("cornerBottomRight")],
-          ["top-right", t("cornerTopRight")],
-          ["bottom-left", t("cornerBottomLeft")],
-          ["top-left", t("cornerTopLeft")],
-        ],
-        cfg.panel_corner,
-        (v) => {
-          cfg.panel_corner = v;
-          // Choosing a corner resets any dragged position.
-          cfg.panel_pos = null;
-          void save(cfg);
-        },
-      ),
-    ),
+    row(t("panelCornerLabel"), t("panelCornerHint"), panelCorner),
   );
   panel.appendChild(
     row(

@@ -36,7 +36,8 @@ pub struct Config {
     pub info_ttl_ms: u64,
     /// Maximum cards visible in the corner panel.
     pub max_visible: usize,
-    /// `bottom-right` | `top-right` | `bottom-left` | `top-left`
+    /// `bottom-right` | `top-right` | `bottom-left` | `top-left` |
+    /// `top-center` | `bottom-center`
     pub panel_corner: String,
     /// Persisted top-left of a dragged panel, physical screen pixels.
     /// `None` means use `panel_corner`.
@@ -103,7 +104,12 @@ impl Config {
         }
         if !matches!(
             self.panel_corner.as_str(),
-            "bottom-right" | "top-right" | "bottom-left" | "top-left"
+            "bottom-right"
+                | "top-right"
+                | "bottom-left"
+                | "top-left"
+                | "top-center"
+                | "bottom-center"
         ) {
             self.panel_corner = "bottom-right".to_string();
         }

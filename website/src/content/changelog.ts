@@ -5,6 +5,20 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.2.6",
+      date: "2026-12-15",
+      title: "自由拖动、透明度与更多显示位置",
+      body: "通知面板不再被固定在右下角。想放哪就放哪，字号和透明度也都能调。",
+      bullets: [
+        "角落面板可按住卡片顶部拖到任意位置并记住位置，重新选择位置即可复位。",
+        "设置新增面板不透明度（10%–100%）与字体大小（80%–150%），即时生效。",
+        "完成通知位置支持屏幕中央、四角以及上中 / 下中六种选择。",
+        "托盘菜单移除「预览卡片」入口；修复更新逻辑的若干边界问题。",
+      ],
+      href: `${REPO}/releases/tag/v0.2.6`,
+      compare: `${REPO}/compare/v0.2.5...v0.2.6`,
+    },
+    {
       version: "v0.2.4",
       date: "2026-12-15",
       title: "自动检查更新与一键升级",
@@ -59,6 +73,20 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.2.6",
+      date: "2026-12-15",
+      title: "Free dragging, opacity, and more positions",
+      body: "The notification panel is no longer pinned to the bottom-right. Put it anywhere, and tune its text size and opacity.",
+      bullets: [
+        "Drag a card header to place the corner panel anywhere; the position is remembered, and choosing a position again resets it.",
+        "Settings adds panel opacity (10–100%) and font size (80–150%), applied immediately.",
+        "Completion cards can now appear centre-screen, in any corner, or top / bottom centre.",
+        "Removed the Preview cards entry from the tray menu; fixed update edge cases.",
+      ],
+      href: `${REPO}/releases/tag/v0.2.6`,
+      compare: `${REPO}/compare/v0.2.5...v0.2.6`,
+    },
     {
       version: "v0.2.4",
       date: "2026-12-15",

@@ -246,11 +246,14 @@ pub fn layout_panel(
         } else {
             let corner = config.panel_corner;
             let right = corner.ends_with("right");
+            let left = corner.ends_with("left");
             let bottom = corner.starts_with("bottom");
             let x = if right {
                 origin.x + screen.width as i32 - width_px as i32 - margin
-            } else {
+            } else if left {
                 origin.x + margin
+            } else {
+                origin.x + (screen.width as i32 - width_px as i32) / 2
             };
             let y = if bottom {
                 origin.y + screen.height as i32 - height_px as i32 - margin

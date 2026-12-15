@@ -8,7 +8,12 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { createMarkdownBody } from "./card";
+import {
+  cardAriaLabel,
+  createMarkdownBody,
+  pathLine,
+  projectBadge,
+} from "./card";
 import { t } from "./i18n";
 import { CardView, el } from "./ipc";
 import type { UiState } from "./ui";
@@ -57,14 +62,12 @@ function build(card: CardView): HTMLElement {
   const cardId = card.id;
   box.dataset.urgency = card.urgency;
   box.setAttribute("role", "alertdialog");
-  box.setAttribute(
-    "aria-label",
-    t("cardAria", { title: card.title, body: card.subtitle }),
-  );
+  box.setAttribute("aria-label", cardAriaLabel(card));
 
   const head = el("div", "card-head");
   head.appendChild(el("span", "dot"));
-  head.appendChild(el("span", "card-title", card.title));
+  head.appendChild(projectBadge(card));
+  head.appendChild(pathLine(card));
 
   // Always-visible close: dismiss without opening the project.
   const close = el("button", "alert-close", "✕");
@@ -73,6 +76,9 @@ function build(card: CardView): HTMLElement {
   close.setAttribute("aria-label", t("closeAria"));
   close.addEventListener("click", () => void dismissCard(cardId));
   head.appendChild(close);
+
+  const title = el("div", "card-title", card.title);
+  title.title = card.title;
 
   const { body, toggle } = createMarkdownBody(card.body, () => resizeAlert(box));
   const foot = el("div", "alert-foot");
@@ -96,7 +102,7 @@ function build(card: CardView): HTMLElement {
   }
 
   hintEl = el("div", "alert-hint", t("alertHint"));
-  box.append(head, body, foot, actions, hintEl);
+  box.append(head, title, body, foot, actions, hintEl);
   return box;
 }
 

@@ -70,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 3. 注册开机自启；
 4. 启动守护进程。
 
-指定版本：加 `-Version v0.2.1`。
+指定版本：加 `-Version v0.2.2`。
 
 **更新到新版**：再次运行上面两条命令即可。脚本会停止旧守护进程、替换 exe、重写 hooks 并启动新版，`config.json` 中的设置会保留。
 
@@ -120,6 +120,8 @@ claudepop uninstall    # 移除自身与旧通知器条目
 | action | `Notification`：`permission_prompt` / `idle_prompt` / `elicitation_*` / `agent_needs_input` | 居中大卡片，直到点击或 Esc |
 
 完成通知的位置、停留时长、最大条数都可以在设置里调整；关闭「操作卡居中」后，操作卡也走角落面板。
+
+通知窗口（520px 宽）顶部显示项目名与完整路径；标题取 Claude 的对话标题（`ai-title`，回退到最后一条用户输入），正文按 Markdown 渲染；默认折叠约 3 行，可展开查看全部内容。
 
 不弹或延后的情况（可在设置里关）：全屏应用、演示模式、专注助手、勿扰时段、项目已在前台且你正在输入、项目已静音、全局暂停中。被延后的通知会在条件解除后自动补发（守护进程每分钟检查一次）。
 

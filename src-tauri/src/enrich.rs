@@ -78,10 +78,9 @@ fn title_for(n: &Notice, urgency: Urgency, lang: Lang) -> String {
 }
 
 fn subtitle_for(n: &Notice, status: &str) -> String {
+    // The project name is shown as its own badge in the UI, so leave it out
+    // here and keep the status / mode / agent metadata.
     let mut parts: Vec<String> = vec![status.to_string()];
-    if !n.project.is_empty() {
-        parts.push(n.project.clone());
-    }
     if !n.permission_mode.is_empty() && n.permission_mode != "default" {
         parts.push(n.permission_mode.clone());
     }
@@ -270,7 +269,7 @@ mod tests {
         let n = notice();
         let c = render(&n, Lang::Zh);
         assert_eq!(c.title, "回复完成");
-        assert_eq!(c.subtitle, "回复完成 · demo");
+        assert_eq!(c.subtitle, "回复完成");
     }
 
     #[test]
@@ -310,7 +309,7 @@ mod tests {
         let c = render(&n, Lang::Zh);
         assert_eq!(c.title, "通知窗口优化");
         assert_eq!(c.body, "**完成**\n- 一\n- 二");
-        assert_eq!(c.subtitle, "回复完成 · demo");
+        assert_eq!(c.subtitle, "回复完成");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

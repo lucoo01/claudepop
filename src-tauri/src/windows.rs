@@ -22,7 +22,7 @@ use crate::i18n::{self, Lang};
 
 /// Logical size of one card, in CSS pixels. The webview renders at this size;
 /// the window is grown to fit the stack.
-pub const CARD_WIDTH: f64 = 420.0;
+pub const CARD_WIDTH: f64 = 520.0;
 pub const CARD_HEIGHT: f64 = 96.0;
 /// Overflow row ("+N 更多") height.
 pub const OVERFLOW_HEIGHT: f64 = 36.0;

@@ -1,12 +1,39 @@
-/** Shared Markdown body with a collapsed preview and an expand toggle. */
+/** Shared card pieces: project header, Markdown body and the expand toggle. */
 
 import { t } from "./i18n";
-import { el } from "./ipc";
+import { CardView, el } from "./ipc";
 import { renderMarkdown } from "./markdown";
 
 export interface MarkdownBody {
   body: HTMLElement;
   toggle: HTMLButtonElement;
+}
+
+export function projectLabel(card: CardView): string {
+  if (card.project) return card.project;
+  const trimmed = card.cwd.replace(/[\\/]+$/, "");
+  const leaf = trimmed.split(/[\\/]/).pop();
+  return leaf || card.cwd || "?";
+}
+
+/** Prominent project pill shown above the conversation title. */
+export function projectBadge(card: CardView): HTMLElement {
+  const label = projectLabel(card);
+  const badge = el("span", "card-project", label);
+  badge.title = card.cwd || label;
+  return badge;
+}
+
+/** Full working directory next to the project pill, truncated by CSS. */
+export function pathLine(card: CardView): HTMLElement {
+  const path = el("span", "card-path", card.cwd || projectLabel(card));
+  path.title = card.cwd;
+  return path;
+}
+
+export function cardAriaLabel(card: CardView): string {
+  const meta = [card.project, card.subtitle].filter(Boolean).join(" · ");
+  return t("cardAria", { title: card.title, body: meta });
 }
 
 export function createMarkdownBody(

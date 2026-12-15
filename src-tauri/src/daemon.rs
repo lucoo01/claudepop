@@ -629,7 +629,7 @@ pub fn demo_local(app: &AppHandle) {
             crate::enrich::Card {
                 title: (*title).into(),
                 body: (*body).into(),
-                subtitle: "claudepop · default".into(),
+                subtitle: "default".into(),
                 urgency: *urgency,
                 project: "claudepop".into(),
             },

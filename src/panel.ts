@@ -9,7 +9,12 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { createMarkdownBody } from "./card";
+import {
+  cardAriaLabel,
+  createMarkdownBody,
+  pathLine,
+  projectBadge,
+} from "./card";
 import { t } from "./i18n";
 import { CardView, el } from "./ipc";
 import { maxVisible, setMaxVisible, type UiState } from "./ui";
@@ -72,11 +77,12 @@ function buildCard(card: CardView): HTMLElement {
   node.dataset.id = card.id;
   node.tabIndex = 0;
   node.setAttribute("role", "button");
-  node.setAttribute("aria-label", t("cardAria", { title: card.title, body: card.subtitle }));
+  node.setAttribute("aria-label", cardAriaLabel(card));
 
   const head = el("div", "card-head");
   head.appendChild(el("span", "dot"));
-  head.appendChild(el("span", "card-title", card.title));
+  head.appendChild(projectBadge(card));
+  head.appendChild(pathLine(card));
 
   const close = el("button", "card-close", "✕");
   close.title = t("close");
@@ -86,13 +92,16 @@ function buildCard(card: CardView): HTMLElement {
     void dismiss(card.id);
   });
 
+  const title = el("div", "card-title", card.title);
+  title.title = card.title;
+
   const { body, toggle } = createMarkdownBody(card.body, syncGeometry);
 
   const foot = el("div", "card-foot");
   foot.appendChild(el("span", "card-sub", card.subtitle));
   foot.appendChild(toggle);
 
-  node.append(head, close, body, foot);
+  node.append(head, close, title, body, foot);
 
   const open = () => void openProject(card);
   node.addEventListener("click", open);
@@ -303,10 +312,7 @@ export const ready: Promise<void> = Promise.all([
         close.title = t("close");
         close.setAttribute("aria-label", t("closeAria"));
       }
-      entry.node.setAttribute(
-        "aria-label",
-        t("cardAria", { title: entry.card.title, body: entry.card.subtitle }),
-      );
+      entry.node.setAttribute("aria-label", cardAriaLabel(entry.card));
     }
     renderOverflow();
     syncGeometry();

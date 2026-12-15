@@ -1,0 +1,138 @@
+import type { Dictionary, FeatureVisual } from "@/content/types";
+import { SectionHeading } from "./section-heading";
+
+function Visual({ type }: { type: FeatureVisual }) {
+  switch (type) {
+    case "cards":
+      return (
+        <div className="fv fv-cards" aria-hidden="true">
+          <div className="fv-mini-card">
+            <span className="fv-dot" />
+            <span className="fv-title">Refactor complete</span>
+            <span className="fv-line w-80" />
+            <span className="fv-line w-55" />
+          </div>
+          <div className="fv-mini-card is-action">
+            <span className="fv-dot is-action" />
+            <span className="fv-title">Permission needed</span>
+            <span className="fv-line w-70" />
+            <span className="fv-actions">
+              <i />
+              <i />
+            </span>
+          </div>
+        </div>
+      );
+
+    case "title":
+      return (
+        <div className="fv fv-title" aria-hidden="true">
+          <span className="fv-chip">claudepop</span>
+          <span className="fv-title-big">Fix null pointers in enrich.rs</span>
+          <span className="fv-status">
+            <i />
+            Replied
+          </span>
+        </div>
+      );
+
+    case "markdown":
+      return (
+        <div className="fv fv-markdown" aria-hidden="true">
+          <span className="fv-line w-80" />
+          <span className="fv-line w-65" />
+          <span className="fv-bullet">
+            <i />
+            pipe.rs — frame protocol
+          </span>
+          <span className="fv-bullet">
+            <i />
+            rules.rs — dedupe rules
+          </span>
+          <span className="fv-expand">Expand</span>
+        </div>
+      );
+
+    case "rules":
+      return (
+        <div className="fv fv-rules" aria-hidden="true">
+          {["Fullscreen", "Focus Assist", "Quiet hours", "Muted project"].map(
+            (label) => (
+              <span className="fv-rule" key={label}>
+                <i />
+                {label}
+                <b className="fv-toggle" />
+              </span>
+            ),
+          )}
+        </div>
+      );
+
+    case "sessions":
+      return (
+        <div className="fv fv-sessions" aria-hidden="true">
+          <span className="fv-session is-active">
+            <i />
+            claudepop
+            <em>waiting</em>
+          </span>
+          <span className="fv-session">
+            <i />
+            docs
+            <em>working</em>
+          </span>
+          <span className="fv-session">
+            <i />
+            api
+            <em>done</em>
+          </span>
+        </div>
+      );
+
+    case "position":
+      return (
+        <div className="fv fv-position" aria-hidden="true">
+          <div className="fv-monitor">
+            <span className="fv-corner tl" />
+            <span className="fv-corner tr" />
+            <span className="fv-corner bl" />
+            <span className="fv-corner br is-active" />
+            <span className="fv-mini-card is-corner">
+              <span className="fv-dot" />
+              <span className="fv-line w-70" />
+              <span className="fv-line w-45" />
+            </span>
+          </div>
+        </div>
+      );
+  }
+}
+
+export function Features({ dict }: { dict: Dictionary }) {
+  return (
+    <section className="section features" id="features">
+      <div className="shell">
+        <SectionHeading
+          eyebrow={dict.features.eyebrow}
+          title={dict.features.title}
+          subtitle={dict.features.subtitle}
+        />
+        <div className="feature-grid">
+          {dict.features.items.map((item) => (
+            <article
+              className={`feature-card feature-${item.visual} reveal`}
+              key={item.title}
+            >
+              <div className="feature-visual">
+                <Visual type={item.visual} />
+              </div>
+              <p className="feature-kicker">{item.kicker}</p>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

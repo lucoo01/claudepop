@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>404 · Claudepop</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0a090d;
+        --fg: #f5f3f0;
+        --dim: #a8a7b2;
+        --faint: #6f6e7a;
+        --accent: #f97316;
+        --line: rgba(255, 255, 255, 0.09);
+        --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+        background:
+          radial-gradient(900px 600px at 8% -10%, rgba(249, 115, 22, 0.16), transparent 62%),
+          radial-gradient(800px 560px at 96% 0%, rgba(219, 39, 119, 0.13), transparent 60%),
+          var(--bg);
+        color: var(--fg);
+        font-family: var(--font);
+      }
+      .card {
+        width: min(520px, 100%);
+        padding: 40px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: rgba(20, 19, 24, 0.86);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+        text-align: center;
+      }
+      .logo {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 28px;
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #f97316, #db2777);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        padding: 0 6px;
+      }
+      .mark i {
+        display: block;
+        height: 3px;
+        border-radius: 3px;
+        background: #fff;
+      }
+      .mark i:nth-child(2) { width: 70%; }
+      .eyebrow {
+        margin: 0 0 12px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(1.7rem, 4vw, 2.4rem);
+        line-height: 1.15;
+        letter-spacing: -0.03em;
+      }
+      .en-title {
+        margin: 6px 0 0;
+        color: var(--dim);
+        font-size: 15px;
+        letter-spacing: 0.01em;
+      }
+      p {
+        margin: 14px 0 0;
+        color: var(--dim);
+        font-size: 13px;
+        line-height: 1.7;
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 26px;
+      }
+      a {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: var(--fg);
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a.primary {
+        border-color: transparent;
+        background: linear-gradient(135deg, #f97316, #db2777);
+        color: #fff;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="logo">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Claudepop
+      </div>
+      <p class="eyebrow">404</p>
+      <h1>页面不存在</h1>
+      <p class="en-title">Page not found</p>
+      <p>
+        这条路径没有对应的页面。<br />
+        This path doesn't point to a page.
+      </p>
+      <div class="links">
+        <a class="primary" href="/zh/">返回中文首页</a>
+        <a href="/en/">Go to English home</a>
+      </div>
+    </main>
+  </body>
+</html>

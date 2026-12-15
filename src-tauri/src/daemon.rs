@@ -431,6 +431,21 @@ pub fn panel_resize(app: AppHandle, visible: usize, overflow: bool, height: f64)
     true
 }
 
+#[tauri::command]
+pub fn panel_drag_begin(app: AppHandle) -> bool {
+    windows::panel_drag_begin(&app)
+}
+
+#[tauri::command]
+pub fn panel_drag_update(app: AppHandle) -> bool {
+    windows::panel_drag_update(&app)
+}
+
+#[tauri::command]
+pub fn panel_drag_end(app: AppHandle) -> bool {
+    windows::panel_drag_end(&app)
+}
+
 /// Re-register the session+kind mapping for a card promoted back from the
 /// folded list. Eviction removed it; without restoring it, a later notice for
 /// the same session+kind would add a duplicate instead of replacing the card.
@@ -547,6 +562,8 @@ pub struct UiState {
     pub theme: String,
     pub lang: String,
     pub max_visible: usize,
+    pub panel_opacity: f64,
+    pub font_scale: f64,
     pub version: String,
 }
 
@@ -555,6 +572,8 @@ fn ui_state(config: &Config) -> UiState {
         theme: config.theme.clone(),
         lang: Lang::from_config(config).code().to_string(),
         max_visible: config.max_visible,
+        panel_opacity: config.panel_opacity,
+        font_scale: config.font_scale,
         version: env!("CARGO_PKG_VERSION").to_string(),
     }
 }

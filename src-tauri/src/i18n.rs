@@ -25,7 +25,6 @@ pub struct Strings {
     pub action_dismiss: &'static str,
 
     pub tray_settings: &'static str,
-    pub tray_demo: &'static str,
     pub tray_pause: &'static str,
     pub tray_resume: &'static str,
     pub tray_flush: &'static str,
@@ -57,7 +56,6 @@ static ZH: Strings = Strings {
     action_dismiss: "忽略",
 
     tray_settings: "设置…",
-    tray_demo: "预览卡片",
     tray_pause: "暂停通知 1 小时",
     tray_resume: "恢复通知",
     tray_flush: "显示待处理",
@@ -89,7 +87,6 @@ static EN: Strings = Strings {
     action_dismiss: "Dismiss",
 
     tray_settings: "Settings…",
-    tray_demo: "Preview cards",
     tray_pause: "Pause for 1 hour",
     tray_resume: "Resume notifications",
     tray_flush: "Show pending",

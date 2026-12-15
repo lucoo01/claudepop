@@ -195,7 +195,7 @@ export const zh: Dictionary = {
       {
         kicker: "06 / 位置",
         title: "窗口在哪，通知就在哪",
-        body: "跟随项目窗口所在屏幕，四角可选。角落面板是一整块连续卡片，没有透明死区。",
+        body: "跟随项目窗口所在屏幕，四角可选，也可按住卡片顶部自由拖动。角落面板是一整块连续卡片，没有透明死区；背景透明度可在设置里调节，默认完全不透明。",
         visual: "position",
       },
       {
@@ -269,6 +269,7 @@ export const zh: Dictionary = {
         rows: [
           { label: "主题", hint: "跟随系统", on: true },
           { label: "语言", hint: "跟随系统", on: true },
+          { label: "面板不透明度", hint: "100%", on: true },
           { label: "提示音", hint: "开", on: true },
         ],
       },

@@ -37,6 +37,58 @@ const entries: Entry[] = [];
 const collapsed: CardView[] = [];
 let hovering = false;
 
+// Dragging the panel: grab a card's header row. Rust moves the window from
+// the real cursor position, so DPI and multi-monitor coordinates stay right.
+let dragPointer: number | null = null;
+let dragStart = { x: 0, y: 0 };
+let dragActive = false;
+let dragMoveQueued = false;
+/** Timestamp of the last drag end, used to swallow the trailing card click. */
+let lastDragEnd = 0;
+
+function endDrag(ev: PointerEvent): void {
+  if (ev.pointerId !== dragPointer) return;
+  dragPointer = null;
+  if (stack.hasPointerCapture(ev.pointerId)) {
+    stack.releasePointerCapture(ev.pointerId);
+  }
+  if (!dragActive) return;
+  dragActive = false;
+  stack.classList.remove("dragging");
+  lastDragEnd = Date.now();
+  void invoke("panel_drag_end").catch(() => {});
+}
+
+stack.addEventListener("pointerdown", (ev) => {
+  if (ev.button !== 0) return;
+  if (!(ev.target as HTMLElement).closest(".card-head")) return;
+  dragPointer = ev.pointerId;
+  dragStart = { x: ev.screenX, y: ev.screenY };
+  dragActive = false;
+  stack.setPointerCapture(ev.pointerId);
+});
+
+stack.addEventListener("pointermove", (ev) => {
+  if (ev.pointerId !== dragPointer) return;
+  if (!dragActive) {
+    if (Math.hypot(ev.screenX - dragStart.x, ev.screenY - dragStart.y) < 4) {
+      return;
+    }
+    dragActive = true;
+    stack.classList.add("dragging");
+    void invoke("panel_drag_begin").catch(() => {});
+  }
+  if (dragMoveQueued) return;
+  dragMoveQueued = true;
+  requestAnimationFrame(() => {
+    dragMoveQueued = false;
+    if (dragActive) void invoke("panel_drag_update").catch(() => {});
+  });
+});
+
+stack.addEventListener("pointerup", endDrag);
+stack.addEventListener("pointercancel", endDrag);
+
 function startTimer(entry: Entry): void {
   if (hovering || entry.card.ttl_ms <= 0) return;
   entry.startedAt = Date.now();
@@ -104,7 +156,11 @@ function buildCard(card: CardView): HTMLElement {
   node.append(head, close, title, body, foot);
 
   const open = () => void openProject(card);
-  node.addEventListener("click", open);
+  node.addEventListener("click", () => {
+    // The pointerup that finishes a drag also fires a click on the card.
+    if (Date.now() - lastDragEnd < 300) return;
+    open();
+  });
   node.addEventListener("keydown", (ev) => {
     // Let the close button, toggle and links handle their own keys.
     if ((ev.target as HTMLElement).closest("button, a")) return;

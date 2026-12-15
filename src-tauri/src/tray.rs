@@ -10,7 +10,6 @@ use crate::i18n::{self, Lang};
 fn menu_for(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<tauri::Wry>> {
     let s = i18n::strings(lang);
     let open = MenuItem::with_id(app, "open_settings", s.tray_settings, true, None::<&str>)?;
-    let demo = MenuItem::with_id(app, "demo", s.tray_demo, true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", s.tray_pause, true, None::<&str>)?;
     let resume = MenuItem::with_id(app, "resume", s.tray_resume, true, None::<&str>)?;
     let flush = MenuItem::with_id(app, "flush", s.tray_flush, true, None::<&str>)?;
@@ -20,7 +19,7 @@ fn menu_for(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<tauri::Wry>> {
 
     Menu::with_items(
         app,
-        &[&demo, &flush, &sep1, &open, &pause, &resume, &sep2, &quit],
+        &[&flush, &sep1, &open, &pause, &resume, &sep2, &quit],
     )
 }
 
@@ -46,7 +45,6 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             "open_settings" => {
                 let _ = crate::windows::open_settings(app);
             }
-            "demo" => crate::daemon::demo_local(app),
             "flush" => {
                 let n = crate::daemon::flush_pending(app.clone());
                 eprintln!("claudepop: flushed {n} pending");

@@ -25,10 +25,13 @@ interface Config {
   info_ttl_ms: number;
   max_visible: number;
   panel_corner: string;
+  panel_pos: [number, number] | null;
+  panel_opacity: number;
   quiet_hours_enabled: boolean;
   quiet_start: string;
   quiet_end: string;
   auto_update_check: boolean;
+  font_scale: number;
 }
 
 interface UpdateInfo {
@@ -217,6 +220,26 @@ function renderAppearance(cfg: Config, panel: HTMLElement): void {
       ),
     ),
   );
+  panel.appendChild(
+    row(
+      t("panelOpacityLabel"),
+      t("panelOpacityHint"),
+      number(Math.round(cfg.panel_opacity * 100), 10, 100, 5, (v) => {
+        cfg.panel_opacity = v / 100;
+        void save(cfg);
+      }),
+    ),
+  );
+  panel.appendChild(
+    row(
+      t("fontScaleLabel"),
+      t("fontScaleHint"),
+      number(Math.round(cfg.font_scale * 100), 80, 150, 5, (v) => {
+        cfg.font_scale = v / 100;
+        void save(cfg);
+      }),
+    ),
+  );
 }
 
 function renderNotifications(cfg: Config, panel: HTMLElement): void {
@@ -314,6 +337,8 @@ function renderPosition(cfg: Config, panel: HTMLElement): void {
         cfg.panel_corner,
         (v) => {
           cfg.panel_corner = v;
+          // Choosing a corner resets any dragged position.
+          cfg.panel_pos = null;
           void save(cfg);
         },
       ),
@@ -604,6 +629,8 @@ async function main(): Promise<void> {
     theme: cfg.theme,
     lang: "zh",
     max_visible: cfg.max_visible,
+    panel_opacity: cfg.panel_opacity,
+    font_scale: cfg.font_scale,
     version: "",
   }));
   const autostart = await invoke<boolean>("get_autostart").catch(() => false);

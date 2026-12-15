@@ -38,6 +38,11 @@ pub struct Config {
     pub max_visible: usize,
     /// `bottom-right` | `top-right` | `bottom-left` | `top-left`
     pub panel_corner: String,
+    /// Persisted top-left of a dragged panel, physical screen pixels.
+    /// `None` means use `panel_corner`.
+    pub panel_pos: Option<[i32; 2]>,
+    /// Panel background opacity, 0.1–1.0 (1.0 = opaque).
+    pub panel_opacity: f64,
     /// Defer notifications inside the quiet window.
     pub quiet_hours_enabled: bool,
     /// `HH:MM`, local time.
@@ -46,6 +51,8 @@ pub struct Config {
     pub quiet_end: String,
     /// Check GitHub Releases for a newer version once every 24 hours.
     pub auto_update_check: bool,
+    /// Text scale for cards and settings, 0.8–1.5 (1.0 = default).
+    pub font_scale: f64,
 }
 
 impl Default for Config {
@@ -64,10 +71,13 @@ impl Default for Config {
             info_ttl_ms: 6000,
             max_visible: 4,
             panel_corner: "bottom-right".to_string(),
+            panel_pos: None,
+            panel_opacity: 1.0,
             quiet_hours_enabled: false,
             quiet_start: "22:00".to_string(),
             quiet_end: "07:00".to_string(),
             auto_update_check: true,
+            font_scale: 1.0,
         }
     }
 }
@@ -102,6 +112,8 @@ impl Config {
         }
         self.info_ttl_ms = self.info_ttl_ms.clamp(2000, 30_000);
         self.max_visible = self.max_visible.clamp(1, 6);
+        self.panel_opacity = self.panel_opacity.clamp(0.1, 1.0);
+        self.font_scale = self.font_scale.clamp(0.8, 1.5);
         self
     }
 
@@ -182,6 +194,9 @@ mod tests {
         assert_eq!(c.info_ttl_ms, 6000);
         assert_eq!(c.max_visible, 4);
         assert_eq!(c.panel_corner, "bottom-right");
+        assert_eq!(c.panel_pos, None);
+        assert_eq!(c.panel_opacity, 1.0);
+        assert_eq!(c.font_scale, 1.0);
         assert!(c.auto_update_check);
     }
 
@@ -218,11 +233,15 @@ mod tests {
 
     #[test]
     fn numeric_ranges_are_clamped() {
-        let c: Config = serde_json::from_str::<Config>(r#"{"info_ttl_ms":10,"max_visible":99}"#)
+        let c: Config = serde_json::from_str::<Config>(
+            r#"{"info_ttl_ms":10,"max_visible":99,"panel_opacity":0,"font_scale":9}"#,
+        )
             .unwrap()
             .normalized();
         assert_eq!(c.info_ttl_ms, 2000);
         assert_eq!(c.max_visible, 6);
+        assert_eq!(c.panel_opacity, 0.1);
+        assert_eq!(c.font_scale, 1.5);
     }
 
     #[test]

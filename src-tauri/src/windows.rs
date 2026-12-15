@@ -44,6 +44,13 @@ pub fn surface_label(surface: Surface) -> &'static str {
     }
 }
 
+/// A custom drag in progress: cursor position and window origin at begin.
+#[derive(Debug, Clone, Copy)]
+pub struct DragAnchor {
+    pub cursor: (f64, f64),
+    pub origin: (i32, i32),
+}
+
 /// Tauri state: what each surface is currently showing.
 pub struct Surfaces {
     pub panel_count: Mutex<usize>,
@@ -57,6 +64,8 @@ pub struct Surfaces {
     /// a webview that has not run its first script yet silently drops the
     /// event, so the first notice after a (re)create would vanish.
     pub backlog: Mutex<Vec<(String, String)>>, // (surface label, JSON payload)
+    /// Active panel drag anchor, set while the user drags the panel.
+    pub drag: Mutex<Option<DragAnchor>>,
 }
 
 impl Default for Surfaces {
@@ -66,6 +75,7 @@ impl Default for Surfaces {
             last_activity_ms: std::sync::atomic::AtomicU64::new(0),
             keys: Mutex::new(std::collections::HashMap::new()),
             backlog: Mutex::new(Vec::new()),
+            drag: Mutex::new(None),
         }
     }
 }
@@ -76,10 +86,12 @@ fn ui_url(view: &str) -> String {
     let config = Config::load();
     let lang = Lang::from_config(&config);
     format!(
-        "index.html?view={view}&theme={}&lang={}&max_visible={}",
+        "index.html?view={view}&theme={}&lang={}&max_visible={}&opacity={}&font_scale={}",
         config.theme,
         lang.code(),
-        config.max_visible
+        config.max_visible,
+        config.panel_opacity,
+        config.font_scale
     )
 }
 
@@ -151,8 +163,27 @@ fn apply_no_activate(win: &tauri::WebviewWindow) {
     }
 }
 
+/// Keep a panel top-left inside the given work area.
+fn clamp_to_work_area(
+    x: i32,
+    y: i32,
+    width_px: u32,
+    height_px: u32,
+    work: &tauri::PhysicalRect<i32, u32>,
+) -> (i32, i32) {
+    let min_x = work.position.x;
+    let min_y = work.position.y;
+    let max_x = min_x + work.size.width as i32 - width_px as i32;
+    let max_y = min_y + work.size.height as i32 - height_px as i32;
+    (
+        x.clamp(min_x, max_x.max(min_x)),
+        y.clamp(min_y, max_y.max(min_y)),
+    )
+}
+
 /// Grow or shrink the panel to hold `visible` cards plus the optional overflow
-/// row. The configured corner decides which edge stays anchored.
+/// row. A dragged position (saved, or live while dragging) wins over the
+/// configured corner.
 pub fn layout_panel(
     app: &AppHandle,
     visible: usize,
@@ -174,6 +205,23 @@ pub fn layout_panel(
         fallback
     };
 
+    let config = Config::load();
+    // Mid-drag layout (e.g. a new card arrives) must follow the pointer rather
+    // than snap back to the last saved position.
+    let drag_pos = {
+        let state = app.state::<Surfaces>();
+        let anchor = *state.drag.lock().unwrap_or_else(|p| p.into_inner());
+        anchor.and_then(|a| {
+            win.cursor_position().ok().map(|c| {
+                (
+                    a.origin.0 + (c.x - a.cursor.0).round() as i32,
+                    a.origin.1 + (c.y - a.cursor.1).round() as i32,
+                )
+            })
+        })
+    };
+    let custom = drag_pos.or(config.panel_pos.map(|p| (p[0], p[1])));
+
     if let Some(monitor) = win.current_monitor().ok().flatten() {
         // Work area excludes the taskbar, so a bottom-corner panel sits above it.
         let work = monitor.work_area();
@@ -186,18 +234,30 @@ pub fn layout_panel(
         let height_px = (height * scale).round() as u32;
         win.set_size(PhysicalSize::new(width_px, height_px))?;
 
-        let corner = Config::load().panel_corner;
-        let right = corner.ends_with("right");
-        let bottom = corner.starts_with("bottom");
-        let x = if right {
-            origin.x + screen.width as i32 - width_px as i32 - margin
+        let (x, y) = if let Some((cx, cy)) = custom {
+            // Clamp against the monitor the saved point belongs to, so a panel
+            // dragged to a secondary screen is not measured on the primary one.
+            let target = app
+                .monitor_from_point(cx as f64, cy as f64)
+                .ok()
+                .flatten()
+                .unwrap_or(monitor);
+            clamp_to_work_area(cx, cy, width_px, height_px, target.work_area())
         } else {
-            origin.x + margin
-        };
-        let y = if bottom {
-            origin.y + screen.height as i32 - height_px as i32 - margin
-        } else {
-            origin.y + margin
+            let corner = config.panel_corner;
+            let right = corner.ends_with("right");
+            let bottom = corner.starts_with("bottom");
+            let x = if right {
+                origin.x + screen.width as i32 - width_px as i32 - margin
+            } else {
+                origin.x + margin
+            };
+            let y = if bottom {
+                origin.y + screen.height as i32 - height_px as i32 - margin
+            } else {
+                origin.y + margin
+            };
+            (x, y)
         };
         win.set_position(PhysicalPosition::new(x, y))?;
     } else {
@@ -205,6 +265,85 @@ pub fn layout_panel(
         win.set_size(PhysicalSize::new(width_px, height_px))?;
     }
     Ok(())
+}
+
+/// Start a panel drag: remember the cursor and window origin.
+pub fn panel_drag_begin(app: &AppHandle) -> bool {
+    let Some(win) = app.get_webview_window("panel") else {
+        return false;
+    };
+    let (Ok(cursor), Ok(pos)) = (win.cursor_position(), win.outer_position()) else {
+        return false;
+    };
+    let state = app.state::<Surfaces>();
+    *state.drag.lock().unwrap_or_else(|p| p.into_inner()) = Some(DragAnchor {
+        cursor: (cursor.x, cursor.y),
+        origin: (pos.x, pos.y),
+    });
+    true
+}
+
+/// Move the panel so the grabbed point follows the cursor.
+pub fn panel_drag_update(app: &AppHandle) -> bool {
+    let Some(win) = app.get_webview_window("panel") else {
+        return false;
+    };
+    let anchor = {
+        let state = app.state::<Surfaces>();
+        let mut drag = state.drag.lock().unwrap_or_else(|p| p.into_inner());
+        if drag.is_none() {
+            // A move arrived before begin: anchor at the current moment so the
+            // pair (cursor, origin) is always consistent.
+            let (Ok(cursor), Ok(pos)) = (win.cursor_position(), win.outer_position()) else {
+                return false;
+            };
+            *drag = Some(DragAnchor {
+                cursor: (cursor.x, cursor.y),
+                origin: (pos.x, pos.y),
+            });
+            return true;
+        }
+        *drag
+    };
+    let Some(anchor) = anchor else {
+        return false;
+    };
+    let Ok(cursor) = win.cursor_position() else {
+        return false;
+    };
+    let x = anchor.origin.0 + (cursor.x - anchor.cursor.0).round() as i32;
+    let y = anchor.origin.1 + (cursor.y - anchor.cursor.1).round() as i32;
+    win.set_position(PhysicalPosition::new(x, y)).is_ok()
+}
+
+/// Finish a drag and persist the panel position.
+pub fn panel_drag_end(app: &AppHandle) -> bool {
+    let anchor = {
+        let state = app.state::<Surfaces>();
+        let mut drag = state.drag.lock().unwrap_or_else(|p| p.into_inner());
+        drag.take()
+    };
+    if anchor.is_none() {
+        return false;
+    }
+    let Some(win) = app.get_webview_window("panel") else {
+        return false;
+    };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else {
+        return false;
+    };
+    let (x, y) = match win.current_monitor().ok().flatten() {
+        Some(monitor) => clamp_to_work_area(pos.x, pos.y, size.width, size.height, monitor.work_area()),
+        None => (pos.x, pos.y),
+    };
+    let _ = win.set_position(PhysicalPosition::new(x, y));
+    let mut config = Config::load();
+    config.panel_pos = Some([x, y]);
+    if let Err(e) = config.save() {
+        crate::logline!("saving panel position failed: {e}");
+        return false;
+    }
+    true
 }
 
 /// Centre the alert card on its monitor.

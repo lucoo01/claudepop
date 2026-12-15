@@ -4,6 +4,8 @@ export interface UiState {
   theme: string;
   lang: string;
   max_visible: number;
+  panel_opacity: number;
+  font_scale: number;
   version: string;
 }
 
@@ -11,6 +13,8 @@ let state: UiState = {
   theme: "system",
   lang: "zh",
   max_visible: 4,
+  panel_opacity: 1,
+  font_scale: 1,
   version: "",
 };
 

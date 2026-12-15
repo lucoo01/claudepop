@@ -195,7 +195,7 @@ export const en: Dictionary = {
       {
         kicker: "06 / Position",
         title: "Where the window is, the card is",
-        body: "Cards follow the project window's screen and can sit in any corner. The corner panel is one continuous surface — no transparent dead zones.",
+        body: "Cards follow the project window's screen and can sit in any corner — or drag a card header to place the panel anywhere. The corner panel is one continuous surface with no transparent dead zones, and its opacity is adjustable in Settings (opaque by default).",
         visual: "position",
       },
       {
@@ -269,6 +269,7 @@ export const en: Dictionary = {
         rows: [
           { label: "Theme", hint: "System", on: true },
           { label: "Language", hint: "System", on: true },
+          { label: "Panel opacity", hint: "100%", on: true },
           { label: "Sound for action cards", hint: "On", on: true },
         ],
       },

@@ -70,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 3. 注册开机自启；
 4. 启动守护进程。
 
-指定版本：加 `-Version v0.2.2`。
+指定版本：加 `-Version v0.2.3`。
 
 **更新到新版**：再次运行上面两条命令即可。脚本会停止旧守护进程、替换 exe、重写 hooks 并启动新版，`config.json` 中的设置会保留。
 

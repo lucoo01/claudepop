@@ -175,8 +175,10 @@ pub fn layout_panel(
     };
 
     if let Some(monitor) = win.current_monitor().ok().flatten() {
-        let screen = monitor.size();
-        let origin = monitor.position();
+        // Work area excludes the taskbar, so a bottom-corner panel sits above it.
+        let work = monitor.work_area();
+        let screen = work.size;
+        let origin = work.position;
         let margin = (EDGE_MARGIN * scale).round() as i32;
         // Never grow taller than the screen; the frontend scrolls the stack.
         let max_height = (screen.height as f64 / scale - 2.0 * EDGE_MARGIN).max(CARD_HEIGHT);
@@ -223,8 +225,9 @@ pub fn resize_alert(app: &AppHandle, height: f64) -> tauri::Result<()> {
     win.set_size(PhysicalSize::new(width_px, height_px))?;
 
     if let Some(monitor) = win.current_monitor().ok().flatten() {
-        let screen = monitor.size();
-        let origin = monitor.position();
+        let work = monitor.work_area();
+        let screen = work.size;
+        let origin = work.position;
         let x = origin.x + (screen.width as i32 - width_px as i32) / 2;
         let y = origin.y + (screen.height as i32 - height_px as i32) / 2;
         win.set_position(PhysicalPosition::new(x, y))?;

@@ -1,6 +1,6 @@
 [package]
 name = "claudepop"
-version = "0.2.7"
+version = "0.2.8"
 description = "Cross-platform Claude Code notification surface with its own renderer"
 authors = ["lucoo01"]
 edition = "2021"

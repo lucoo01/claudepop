@@ -5,6 +5,18 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.2.8",
+      date: "2026-12-16",
+      title: "字体大小改为滑块",
+      body: "不用再输入数字。拖一下滑块，界面即时跟着变大变小，松手即保存。",
+      bullets: [
+        "设置 → 外观 → 字体大小改为 80%–150% 滑块，每格 5%。",
+        "拖动过程中实时预览，松手后保存；也可以用方向键微调。",
+      ],
+      href: `${REPO}/releases/tag/v0.2.8`,
+      compare: `${REPO}/compare/v0.2.7...v0.2.8`,
+    },
+    {
       version: "v0.2.7",
       date: "2026-12-15",
       title: "位置选项对齐：屏幕中央两处都可选",
@@ -84,6 +96,18 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.2.8",
+      date: "2026-12-16",
+      title: "Font size is now a slider",
+      body: "No more typing numbers. Drag the slider and watch the UI resize live; it saves when you let go.",
+      bullets: [
+        "Settings → Appearance → Font size is now an 80–150% slider in 5% steps.",
+        "Live preview while dragging, saved on release; arrow keys work for fine adjustments.",
+      ],
+      href: `${REPO}/releases/tag/v0.2.8`,
+      compare: `${REPO}/compare/v0.2.7...v0.2.8`,
+    },
     {
       version: "v0.2.7",
       date: "2026-12-15",

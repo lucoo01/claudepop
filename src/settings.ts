@@ -7,7 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { el } from "./ipc";
-import { applyTheme } from "./theme";
+import { applyFontScale, applyTheme } from "./theme";
 import type { UiState } from "./ui";
 
 /** Mirror of config.rs::Config. */
@@ -232,15 +232,25 @@ function renderAppearance(cfg: Config, panel: HTMLElement): void {
       }),
     ),
   );
+  // Slider: preview while dragging, persist when released.
+  const fontScale = el("input");
+  fontScale.type = "range";
+  fontScale.min = "80";
+  fontScale.max = "150";
+  fontScale.step = "5";
+  fontScale.value = String(Math.round(cfg.font_scale * 100));
+  fontScale.setAttribute("aria-label", t("fontScaleLabel"));
+  const fontScaleValue = el("span", undefined, `${fontScale.value}%`);
+  fontScale.addEventListener("input", () => {
+    fontScaleValue.textContent = `${fontScale.value}%`;
+    cfg.font_scale = Number(fontScale.value) / 100;
+    applyFontScale(cfg.font_scale);
+  });
+  fontScale.addEventListener("change", () => void save(cfg));
+  const fontScaleSlider = el("div", "slider");
+  fontScaleSlider.append(fontScaleValue, fontScale);
   panel.appendChild(
-    row(
-      t("fontScaleLabel"),
-      t("fontScaleHint"),
-      number(Math.round(cfg.font_scale * 100), 80, 150, 5, (v) => {
-        cfg.font_scale = v / 100;
-        void save(cfg);
-      }),
-    ),
+    row(t("fontScaleLabel"), t("fontScaleHint"), fontScaleSlider),
   );
 }
 

@@ -873,6 +873,19 @@ body {
   min-width: 140px;
 }
 
+/* Slider: the value sits left of the track, so live font scaling (the row
+ * reflows while dragging) never moves the track under the pointer. */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.slider input[type="range"] {
+  width: 180px;
+  accent-color: var(--accent);
+}
+
 .row input:disabled,
 .time-row input:disabled {
   opacity: 0.45;

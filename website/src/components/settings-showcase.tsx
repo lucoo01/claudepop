@@ -1,4 +1,5 @@
 import type { Dictionary } from "@/content/types";
+import { Logo } from "./logo";
 import { SectionHeading } from "./section-heading";
 
 export function SettingsShowcase({ dict }: { dict: Dictionary }) {
@@ -15,11 +16,7 @@ export function SettingsShowcase({ dict }: { dict: Dictionary }) {
           <div className="settings-glow" aria-hidden="true" />
           <div className="settings-window" aria-hidden="true">
             <div className="settings-titlebar">
-              <span className="settings-logo">
-                <i />
-                <i />
-                <i />
-              </span>
+              <Logo size={20} />
               <span className="settings-window-title">Claudepop</span>
               <span className="settings-traffic">
                 <i />

@@ -37,16 +37,17 @@ const svg = `
   <rect width="1200" height="630" fill="url(#glowA)"/>
   <rect width="1200" height="630" fill="url(#glowB)"/>
 
-  <g transform="translate(72 64)">
-    <rect width="72" height="72" rx="18" fill="url(#brand)"/>
-    <path d="M20 25h32M20 36h24M20 47h27" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <g transform="translate(72 64) scale(1.125)">
+    <rect width="64" height="64" rx="16" fill="url(#brand)"/>
+    <path d="M22 13h20a9 9 0 0 1 9 9v11a9 9 0 0 1-9 9H33l-9 8v-8h-2a9 9 0 0 1-9-9V22a9 9 0 0 1 9-9Z" fill="#ffffff"/>
+    <path d="M27 21l7 5-7 5" fill="none" stroke="url(#brand)" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="164" y="112" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="650" fill="#f5f3f0">Claudepop</text>
 
   <text x="72" y="286" font-family="Segoe UI, Arial, sans-serif" font-size="66" font-weight="600" letter-spacing="-2" fill="#f5f3f0">Be there when</text>
   <text x="72" y="360" font-family="Segoe UI, Arial, sans-serif" font-size="66" font-weight="600" letter-spacing="-2" fill="url(#headline)">Claude needs you.</text>
   <text x="72" y="420" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#a8a7b2">Desktop notifications for Claude Code.</text>
-  <text x="72" y="560" font-family="Consolas, monospace" font-size="18" fill="#6f6e7a">v0.2.1 · Windows 11 · MIT</text>
+  <text x="72" y="560" font-family="Consolas, monospace" font-size="18" fill="#6f6e7a">v0.2.9 · Windows 11 · MIT</text>
 
   <g transform="translate(688 248)">
     <rect width="440" height="168" rx="18" fill="#1c1b1f" stroke="#ffffff" stroke-opacity="0.14"/>

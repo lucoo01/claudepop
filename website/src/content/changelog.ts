@@ -5,6 +5,18 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.2.9",
+      date: "2026-12-21",
+      title: "新 Logo，角落面板不再出现滚动条",
+      body: "品牌图标换成「对话气泡 + 终端提示符」，同时修掉角落通知被挤窄、出现滚动条的问题。",
+      bullets: [
+        "全新 Logo：对话气泡代表通知，> 代表 Claude Code；程序、托盘与官网同步更新。",
+        "修复角落面板窗口比内容矮一点导致出现滚动条、卡片被挤窄的问题。",
+      ],
+      href: `${REPO}/releases/tag/v0.2.9`,
+      compare: `${REPO}/compare/v0.2.8...v0.2.9`,
+    },
+    {
       version: "v0.2.8",
       date: "2026-12-16",
       title: "字体大小改为滑块",
@@ -96,6 +108,18 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.2.9",
+      date: "2026-12-21",
+      title: "New logo, no more scrollbar in the corner panel",
+      body: "The brand mark is now a speech bubble with a terminal prompt, and corner notifications no longer get squeezed behind a scrollbar.",
+      bullets: [
+        "New logo: a speech bubble for notifications and > for Claude Code; app, tray and website all updated.",
+        "Fixed the corner panel window being a fraction shorter than its content, which showed a scrollbar and squeezed the cards.",
+      ],
+      href: `${REPO}/releases/tag/v0.2.9`,
+      compare: `${REPO}/compare/v0.2.8...v0.2.9`,
+    },
     {
       version: "v0.2.8",
       date: "2026-12-16",

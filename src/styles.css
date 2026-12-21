@@ -100,6 +100,23 @@ body {
   overflow-x: hidden;
   backdrop-filter: blur(24px) saturate(140%);
   animation: stack-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Only scrolls when the stack is clamped to the screen height. Keep the bar
+   * slim so it does not squeeze the cards into extra wrapping. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--divider) transparent;
+}
+
+.stack::-webkit-scrollbar {
+  width: 8px;
+}
+
+.stack::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.stack::-webkit-scrollbar-thumb {
+  background: var(--divider);
+  border-radius: 999px;
 }
 
 .stack.empty {

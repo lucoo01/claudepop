@@ -231,7 +231,10 @@ pub fn layout_panel(
         // Never grow taller than the screen; the frontend scrolls the stack.
         let max_height = (screen.height as f64 / scale - 2.0 * EDGE_MARGIN).max(CARD_HEIGHT);
         height = height.min(max_height);
-        let height_px = (height * scale).round() as u32;
+        // Round the height UP (plus one pixel of slack): rounding down even a
+        // fraction leaves the content taller than the window, which makes the
+        // stack show a scrollbar that then squeezes the cards into wrapping.
+        let height_px = ((height * scale).ceil() as u32).saturating_add(1);
         win.set_size(PhysicalSize::new(width_px, height_px))?;
 
         let (x, y) = if let Some((cx, cy)) = custom {
@@ -264,7 +267,7 @@ pub fn layout_panel(
         };
         win.set_position(PhysicalPosition::new(x, y))?;
     } else {
-        let height_px = (height * scale).round() as u32;
+        let height_px = ((height * scale).ceil() as u32).saturating_add(1);
         win.set_size(PhysicalSize::new(width_px, height_px))?;
     }
     Ok(())

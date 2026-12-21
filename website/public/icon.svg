@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Claudepop">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="cp-gradient" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f97316"/>
       <stop offset="1" stop-color="#db2777"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#g)"/>
-  <path d="M18 22h28M18 32h20M18 42h24" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <rect width="64" height="64" rx="16" fill="url(#cp-gradient)"/>
+  <path d="M22 13h20a9 9 0 0 1 9 9v11a9 9 0 0 1-9 9H33l-9 8v-8h-2a9 9 0 0 1-9-9V22a9 9 0 0 1 9-9Z" fill="#fff"/>
+  <path d="M27 21l7 5-7 5" fill="none" stroke="url(#cp-gradient)" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

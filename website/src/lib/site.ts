@@ -15,6 +15,6 @@ export const INSTALL_COMMAND = `iwr ${INSTALL_SCRIPT} -OutFile "$env:TEMP\\claud
 
 export const DIRECT_DOWNLOAD = `${LATEST_RELEASE}/download/claudepop.exe`;
 
-export const VERSION = "v0.2.8";
+export const VERSION = "v0.2.9";
 
 export const OG_IMAGE = "/og.png";

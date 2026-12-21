@@ -236,24 +236,47 @@ function pushEntry(card: CardView): void {
   startTimer(entry);
 }
 
+/** Last geometry sent to Rust, so re-syncs stay idempotent instead of looping. */
+let lastGeometry = "";
+
 /**
  * Tell Rust how big the panel should be. The frontend is the source of truth:
  * it is the only place that knows which cards are rendered after eviction,
  * folding and expiry.
  */
 function syncGeometry(): void {
+  // Measure at full width: a transient scrollbar (window still at the old
+  // height, or content clamped to the screen) narrows every card and inflates
+  // the wrapped height. Restore overflow and the scroll offset afterwards.
+  const prevOverflow = stack.style.overflowY;
+  const prevScroll = stack.scrollTop;
+  stack.style.overflowY = "hidden";
   // Cards have variable heights (expanded Markdown), so measure the rendered
   // stack instead of assuming one fixed row per card.
   const height = Array.from(stack.children).reduce(
     (sum, child) => sum + child.getBoundingClientRect().height,
     0,
   );
+  stack.style.overflowY = prevOverflow;
+  stack.scrollTop = prevScroll;
+
+  // Round up: Rust sizes the window in physical pixels, and a window even a
+  // fraction shorter than its content makes the stack scroll.
+  const rounded = Math.ceil(height);
+  const geometry = `${rounded}|${entries.length}|${collapsed.length > 0}`;
+  if (geometry === lastGeometry) return;
+  lastGeometry = geometry;
   void invoke("panel_resize", {
     visible: entries.length,
     overflow: collapsed.length > 0,
-    height,
+    height: rounded,
   }).catch((e) => console.error("panel_resize failed", e));
 }
+
+// Content can settle after the synchronous measurement (Markdown images, web
+// fonts, or a scrollbar appearing/disappearing). Re-sync whenever the stack's
+// box changes; syncGeometry dedupes, so this converges instead of looping.
+new ResizeObserver(() => syncGeometry()).observe(stack);
 
 function renderOverflow(): void {
   const hidden = collapsed.length;

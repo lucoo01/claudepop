@@ -15,10 +15,16 @@ export function Logo({ size = 30 }: { size?: number }) {
       </defs>
       <rect width="64" height="64" rx="16" fill="url(#cp-logo-gradient)" />
       <path
-        d="M18 22h28M18 32h20M18 42h24"
-        stroke="#fff"
-        strokeWidth="4"
+        d="M22 13h20a9 9 0 0 1 9 9v11a9 9 0 0 1-9 9H33l-9 8v-8h-2a9 9 0 0 1-9-9V22a9 9 0 0 1 9-9Z"
+        fill="#fff"
+      />
+      <path
+        d="M27 21l7 5-7 5"
+        fill="none"
+        stroke="url(#cp-logo-gradient)"
+        strokeWidth="3.8"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );

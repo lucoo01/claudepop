@@ -1,7 +1,10 @@
 //! Self-update from GitHub Releases.
 //!
-//! Checking uses the unauthenticated `/releases/latest` endpoint. Installing
-//! downloads the new `claudepop.exe` to a temp file, then launches *that new
+//! Checking uses the unauthenticated `/releases/latest` endpoint and works
+//! everywhere. Installing is Windows-only: macOS ships one bare binary whose
+//! path the hooks depend on, so replacing it in place is out of scope and the
+//! user reruns the install script instead. On Windows, installing downloads
+//! the new `claudepop.exe` to a temp file, then launches *that new
 //! binary* as a detached helper (`apply-update <target> <parent-pid>`). The
 //! helper waits for the old daemon to exit, copies itself over the target exe
 //! and starts the daemon again. Using the new exe as the helper means the old
@@ -22,6 +25,9 @@ const REPO: &str = "lucoo01/claudepop";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const CHECK_INTERVAL_MS: u64 = 24 * 60 * 60 * 1000;
 const MIN_DOWNLOAD_BYTES: u64 = 100 * 1024;
+/// Shown if the install command is invoked where it cannot work (the button is
+/// hidden there, see `UiState::installable`).
+const INSTALL_UNSUPPORTED: &str = "当前平台不支持应用内更新，请重新运行安装命令。";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateInfo {
@@ -194,6 +200,9 @@ pub fn install_update(app: AppHandle) -> Result<(), String> {
     let state = app.state::<UpdateState>();
     if state.installing.swap(true, Ordering::SeqCst) {
         return Err("更新正在进行中".into());
+    }
+    if !cfg!(windows) {
+        return Err(INSTALL_UNSUPPORTED.into());
     }
     let failure = |app: &AppHandle, message: String| -> Result<(), String> {
         let state = app.state::<UpdateState>();

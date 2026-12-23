@@ -1872,6 +1872,37 @@ svg {
 
 /* ---------- install ---------- */
 
+.install-platform {
+  display: inline-flex;
+  gap: 3px;
+  margin: -24px 0 30px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.install-platform button {
+  min-height: 34px;
+  padding: 7px 16px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-dim);
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.install-platform button:hover {
+  color: var(--fg);
+}
+
+.install-platform button[aria-pressed="true"] {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
 .install-grid {
   display: grid;
   align-items: start;

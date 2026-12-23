@@ -179,6 +179,8 @@ export interface Dictionary {
     eyebrow: string;
     title: string;
     subtitle: string;
+    /** Accessible name of the Windows / macOS switch. */
+    platformLabel: string;
     steps: InstallStep[];
     commandLabel: string;
     copy: string;
@@ -192,6 +194,16 @@ export interface Dictionary {
     uninstallLabel: string;
     uninstall: string[];
     allReleases: string;
+  };
+  /** Everything in `install` that differs on macOS; the rest is shared. */
+  installMac: {
+    steps: InstallStep[];
+    commandLabel: string;
+    directLabel: string;
+    pin: string;
+    direct: string;
+    directNote: string;
+    uninstall: string[];
   };
   faq: {
     eyebrow: string;

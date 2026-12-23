@@ -133,13 +133,20 @@ shell.addEventListener("pointerleave", () => {
   startTimer();
 });
 
+// `card` and `replace` are addressed to one window with `emit_to`. A listener
+// must name that window: the default target (`Any`) also receives what was
+// sent to the other surface, and shows every card twice.
+const target = { kind: "WebviewWindow", label: "alert" } as const;
+
 /** Resolves once every event listener is attached; the daemon waits for this
  * before emitting. */
 export const ready: Promise<void> = Promise.all([
-  listen<CardView>("card", (event) => show(event.payload)),
+  listen<CardView>("card", (event) => show(event.payload), { target }),
   // Same session + kind again: re-render in place rather than stacking.
-  listen<{ id: string; card: CardView }>("replace", (event) =>
-    show(event.payload.card),
+  listen<{ id: string; card: CardView }>(
+    "replace",
+    (event) => show(event.payload.card),
+    { target },
   ),
   listen<UiState>("config-changed", () => {
     if (hintEl) hintEl.textContent = t("alertHint");

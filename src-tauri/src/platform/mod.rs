@@ -1,8 +1,8 @@
 //! Platform facts the rules engine needs.
 //!
-//! One trait, one implementation per OS. V1 implements Windows; macOS and Linux
-//! return the permissive defaults so the daemon still behaves sensibly there
-//! once they are built, without pretending to detect anything.
+//! One trait, one implementation per OS. Windows and macOS call into the
+//! system directly; other platforms return the permissive defaults so the
+//! daemon still behaves sensibly there, without pretending to detect anything.
 
 pub trait Platform: Send + Sync {
     /// Fullscreen app, presentation mode, or shell busy → do not interrupt.
@@ -25,20 +25,15 @@ mod windows;
 pub use windows::WindowsPlatform as Current;
 
 #[cfg(target_os = "macos")]
-mod other;
+mod macos;
 #[cfg(target_os = "macos")]
-pub use other::UnsupportedPlatform as Current;
-
-#[cfg(all(not(windows), not(target_os = "macos")))]
-mod other;
-#[cfg(all(not(windows), not(target_os = "macos")))]
-pub use other::UnsupportedPlatform as Current;
+pub use macos::MacPlatform as Current;
 
 pub fn current() -> &'static dyn Platform {
     &Current
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_os = "macos")))]
 mod other {
     use super::Platform;
 

@@ -15,6 +15,13 @@ export const INSTALL_COMMAND = `iwr ${INSTALL_SCRIPT} -OutFile "$env:TEMP\\claud
 
 export const DIRECT_DOWNLOAD = `${LATEST_RELEASE}/download/claudepop.exe`;
 
-export const VERSION = "v0.3.2";
+export const INSTALL_SCRIPT_MAC =
+  "https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh";
+
+export const INSTALL_COMMAND_MAC = `curl -fsSL ${INSTALL_SCRIPT_MAC} | bash`;
+
+export const DIRECT_DOWNLOAD_MAC = `${LATEST_RELEASE}/download/claudepop-macos-universal.tar.gz`;
+
+export const VERSION = "v0.4.0";
 
 export const OG_IMAGE = "/og.png";

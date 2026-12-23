@@ -30,9 +30,9 @@ export const zh: Dictionary = {
       "把通知从终端搬到桌面。完成时角落里轻轻一瞥，需要授权时正中拦下——位置、时长、打扰规则，全由你决定。",
     primaryCta: "一键安装",
     secondaryCta: "在 GitHub 看源码",
-    meta: "v0.3.2 · Windows 11 已实测 · MIT · 常驻内存约 26 MB",
+    meta: "v0.4.0 · Windows 11 与 macOS 已实测 · MIT · 常驻内存约 26 MB",
     platform:
-      "Windows 11 已实测；Windows 10 需 WebView2，未实测；macOS / Linux 尚未实现。",
+      "Windows 11 与 macOS（Apple Silicon）已实测；Windows 10 需 WebView2，未实测；Linux 尚未实现。",
     scroll: "向下看它怎么工作",
   },
   stats: [
@@ -201,7 +201,7 @@ export const zh: Dictionary = {
       {
         kicker: "07 / 更新",
         title: "自动检查，一键更新",
-        body: "默认每 24 小时检查一次 GitHub Releases，发现新版本在角落提醒；设置里点一下就能下载、替换并重启，不用手动重装。",
+        body: "默认每 24 小时检查一次 GitHub Releases，发现新版本在角落提醒；设置里点一下就能下载、替换并重启，不用手动重装。Windows 上如此；macOS 只提醒新版本，重新运行安装命令即可升级。",
         visual: "update",
       },
     ],
@@ -278,7 +278,7 @@ export const zh: Dictionary = {
         title: "系统",
         rows: [
           { label: "开机自启", hint: "开", on: true },
-          { label: "版本", hint: "v0.3.2", on: true },
+          { label: "版本", hint: "v0.4.0", on: true },
         ],
       },
     ],
@@ -305,7 +305,8 @@ export const zh: Dictionary = {
     copied: "已复制",
     copyFailed: "复制失败，请手动选择",
     note: "脚本会移除旧的 claude-notify 条目，避免一次事件弹两次。",
-    pin: "指定版本：在第二条命令末尾加 -Version v0.3.2。",
+    pin: "指定版本：在第二条命令末尾加 -Version v0.4.0。",
+    platformLabel: "选择平台",
     directLabel: "只想下载 exe？",
     direct: "下载 claudepop.exe",
     directNote: "不会自动写入 hooks。",
@@ -315,6 +316,22 @@ export const zh: Dictionary = {
       "claudepop uninstall — 只移除 hooks，不动自启与安装目录",
     ],
     allReleases: "查看全部版本",
+  },
+  installMac: {
+    steps: [
+      { title: "复制命令", body: "打开「终端」。" },
+      { title: "运行", body: "脚本会安装到 ~/.local/bin/claudepop。" },
+      { title: "重启 Claude Code 会话", body: "hooks 只对新会话加载。" },
+    ],
+    commandLabel: "终端",
+    directLabel: "只想下载安装包？",
+    pin: "指定版本：把命令末尾的 bash 换成 bash -s -- --version v0.4.0。",
+    direct: "下载 claudepop-macos-universal.tar.gz",
+    directNote: "不会自动写入 hooks。",
+    uninstall: [
+      "install.sh --uninstall — 移除 hooks、开机自启与安装目录，保留配置",
+      "claudepop uninstall — 只移除 hooks，不动自启与安装目录",
+    ],
   },
   faq: {
     eyebrow: "问答",
@@ -326,11 +343,15 @@ export const zh: Dictionary = {
     items: [
       {
         q: "需要安装 Node 或 Rust 吗？",
-        a: "不需要。安装脚本只下载一个 exe，写 hooks、注册自启、启动守护进程。",
+        a: "不需要。安装脚本只下载一个可执行文件，写 hooks、注册自启、启动守护进程。",
       },
       {
         q: "支持 macOS / Linux 吗？",
-        a: "尚未实现。当前只实测 Windows 11；macOS / Linux 只有接口与安全默认实现。",
+        a: `macOS 已支持，在终端里运行：curl -fsSL https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh | bash。Linux 尚未实现。`,
+      },
+      {
+        q: "macOS 上和 Windows 有什么不同？",
+        a: "三点。不检测系统的专注模式，请用勿扰时段和暂停；有新版本只提醒、不在应用内安装，重新运行安装命令即可升级；守护进程启动后第一张卡片要等约 3 秒。全屏应用照常会被识别，通知同样不抢焦点。",
       },
       {
         q: "Windows 10 能用吗？",
@@ -346,11 +367,11 @@ export const zh: Dictionary = {
       },
       {
         q: "怎么更新？",
-        a: "程序默认每 24 小时自动检查 GitHub Releases，有新版本会在角落弹出提醒；打开设置 → 系统 → 软件更新，点「立即更新」即可下载、替换并重启。也可以再次运行安装命令手动更新，config.json 里的设置都会保留。",
+        a: "程序默认每 24 小时自动检查 GitHub Releases，有新版本会在角落弹出提醒；打开设置 → 系统 → 软件更新，点「立即更新」即可下载、替换并重启（macOS 上没有这个按钮）。也可以再次运行安装命令手动更新，config.json 里的设置都会保留。",
       },
       {
         q: "怎么卸载？",
-        a: "用 install.ps1 -Uninstall 可以移除 hooks、自启与安装目录；只想移除 hooks 就用 claudepop uninstall。配置保留在 %APPDATA%\\claudepop。",
+        a: "用 install.ps1 -Uninstall 可以移除 hooks、自启与安装目录；只想移除 hooks 就用 claudepop uninstall。配置保留在 %APPDATA%\\claudepop。macOS 上对应 install.sh --uninstall，配置保留在 ~/Library/Application Support/claudepop。",
       },
       {
         q: "会和系统通知重复吗？",

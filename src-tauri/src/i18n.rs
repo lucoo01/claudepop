@@ -39,6 +39,8 @@ pub struct Strings {
 
     pub update_title: &'static str,
     pub update_body: &'static str,
+    /// Same card where the app cannot update itself: say what to run instead.
+    pub update_body_manual: &'static str,
     pub update_subtitle: &'static str,
 
     pub webhook_test_title: &'static str,
@@ -73,6 +75,7 @@ static ZH: Strings = Strings {
 
     update_title: "发现新版本",
     update_body: "新版本 v{latest} 已发布（当前 v{current}）。点击卡片打开设置，一键更新。",
+    update_body_manual: "新版本 v{latest} 已发布（当前 v{current}）。重新运行安装命令即可升级。",
     update_subtitle: "软件更新",
 
     webhook_test_title: "Claudepop 测试消息",
@@ -107,6 +110,7 @@ static EN: Strings = Strings {
 
     update_title: "Update available",
     update_body: "Version {latest} is out (you have {current}). Click to open Settings and update.",
+    update_body_manual: "Version {latest} is out (you have {current}). Run the install command again to upgrade.",
     update_subtitle: "Software update",
 
     webhook_test_title: "Claudepop test message",
@@ -145,6 +149,53 @@ extern "system" {
     fn GetUserDefaultUILanguage() -> u16;
 }
 
+#[cfg(target_os = "macos")]
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFLocaleCopyPreferredLanguages() -> *const std::ffi::c_void;
+    fn CFArrayGetValueAtIndex(array: *const std::ffi::c_void, index: isize) -> *const std::ffi::c_void;
+    fn CFStringGetCString(
+        string: *const std::ffi::c_void,
+        buffer: *mut std::ffi::c_char,
+        size: isize,
+        encoding: u32,
+    ) -> u8;
+    fn CFRelease(cf: *const std::ffi::c_void);
+}
+
+/// First language in System Settings → Language & Region, e.g. `zh-Hans-CN`.
+///
+/// The locale environment is not enough on macOS: a daemon started by a hook
+/// or a LaunchAgent usually has no `LANG` at all, which would hand every
+/// Chinese user an English UI.
+#[cfg(target_os = "macos")]
+fn apple_preferred_language() -> Option<String> {
+    // `kCFStringEncodingUTF8`.
+    const UTF8: u32 = 0x0800_0100;
+    // SAFETY: every handle comes from the first call; the buffer outlives the
+    // call that fills it.
+    unsafe {
+        let languages = CFLocaleCopyPreferredLanguages();
+        if languages.is_null() {
+            return None;
+        }
+        let first = CFArrayGetValueAtIndex(languages, 0);
+        let mut buffer = [0u8; 128];
+        let read = !first.is_null()
+            && CFStringGetCString(
+                first,
+                buffer.as_mut_ptr().cast(),
+                buffer.len() as isize,
+                UTF8,
+            ) != 0;
+        CFRelease(languages);
+        read.then(|| {
+            let end = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
+            String::from_utf8_lossy(&buffer[..end]).into_owned()
+        })
+    }
+}
+
 /// Primary-language id 0x04 is Chinese; everything else falls back to English.
 fn system_lang() -> Lang {
     #[cfg(windows)]
@@ -165,6 +216,14 @@ fn system_lang() -> Lang {
                 }
             }
         }
+        // Not decided by the environment: ask what the user picked in System
+        // Settings.
+        #[cfg(target_os = "macos")]
+        if apple_preferred_language()
+            .is_some_and(|l| l.to_ascii_lowercase().starts_with("zh"))
+        {
+            return Lang::Zh;
+        }
         Lang::En
     }
 }
@@ -180,6 +239,31 @@ mod tests {
         assert_eq!(Lang::from_config(&c), Lang::Zh);
         c.locale = "en-US".into();
         assert_eq!(Lang::from_config(&c), Lang::En);
+    }
+
+    /// A hook-launched daemon has no `LANG`, so this is what picks the UI
+    /// language for most macOS users.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_falls_back_to_the_system_language() {
+        let language = apple_preferred_language().expect("macOS always reports a language");
+        assert!(language.len() >= 2, "{language:?}");
+        assert!(
+            !language.contains('\0'),
+            "the buffer is a C string and must be cut at its terminator"
+        );
+        let from_os = system_lang();
+        let expected = if language.to_ascii_lowercase().starts_with("zh") {
+            Lang::Zh
+        } else {
+            Lang::En
+        };
+        // The environment wins when it names a language; only without it may
+        // the answer differ from the system setting.
+        let env_says_zh = ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .any(|k| std::env::var(k).is_ok_and(|v| v.to_ascii_lowercase().starts_with("zh")));
+        assert!(from_os == expected || env_says_zh, "{from_os:?} vs {language:?}");
     }
 
     #[test]

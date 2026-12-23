@@ -1,5 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // The account that owns the claudepop-site Worker. With several accounts on
+  // the login, wrangler refuses to pick one in non-interactive mode otherwise.
+  "account_id": "4011b87b6b3ec480d4a67ffd0c8a4ecf",
   "name": "claudepop-site",
   "compatibility_date": "2026-12-14",
   "assets": {

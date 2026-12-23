@@ -125,7 +125,13 @@ macOS 上达到与 Windows 版同等的可用度：一行命令安装、通知�
 
 ## 提交与发版
 
-按你的要求提交到分支 `macos-support` 并推送。合并到 master、打 `v0.4.0` 标签、部署官网三步留给你决定：官网的 macOS 安装命令指向的 Release 文件要等标签推送、CI 跑完之后才存在。
+已全部完成：
+
+- PR #1 压缩合并到 master（`958730c`），打了 `v0.4.0` 标签并推送。
+- Release：`claudepop-macos-universal.tar.gz`、`claudepop.exe`、`Claudepop_0.4.0_x64-setup.exe`。
+- CI 的 macOS 任务改用 `macos-15-intel`（GitHub 的 arm64 Runner 容量不足会 15 分钟超时放弃），并加了 `workflow_dispatch` 可按已有标签重跑。
+- 发布后实测发现并修复 `install.sh` 下载路径的 bug：临时目录在 `$(...)` 子 shell 里被 `trap` 提前清理，且提示文字混进了返回值（`c30eebd`）。
+- 官网用 `CLOUDFLARE_ACCOUNT_ID=4011b87b6b3ec480d4a67ffd0c8a4ecf` 部署（账户「王建龙」），并写进了 `website/wrangler.jsonc`；线上已验证 v0.4.0 与 macOS 下载、安装命令。
 
 ## 实施记录
 

@@ -7,6 +7,8 @@ export interface UiState {
   panel_opacity: number;
   font_scale: number;
   version: string;
+  /** False where the app cannot replace itself (macOS): no "update" button. */
+  installable: boolean;
 }
 
 let state: UiState = {
@@ -16,6 +18,7 @@ let state: UiState = {
   panel_opacity: 1,
   font_scale: 1,
   version: "",
+  installable: false,
 };
 
 export function setUi(next: UiState): void {

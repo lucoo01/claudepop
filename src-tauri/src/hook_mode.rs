@@ -79,7 +79,11 @@ fn launch_daemon() {
     }
     #[cfg(not(windows))]
     {
+        use std::os::unix::process::CommandExt;
         use std::process::Stdio;
+        // Own process group and session: the daemon must not die when Claude
+        // Code tears down the hook's process group.
+        cmd.process_group(0);
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());

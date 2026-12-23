@@ -318,28 +318,37 @@ function reportSize(): void {
 
 void reportSize;
 
+// `card` and `replace` are addressed to one window with `emit_to`. A listener
+// must name that window: the default target (`Any`) also receives what was
+// sent to the other surface, and shows every card twice.
+const target = { kind: "WebviewWindow", label: "panel" } as const;
+
 /** Resolves once every event listener is attached. The daemon waits for this
  * (via `frontend_ready`) before emitting, so no card is dropped on startup. */
 export const ready: Promise<void> = Promise.all([
-  listen<CardView>("card", (event) => addCard(event.payload)),
-  listen<{ id: string; card: CardView }>("replace", (event) => {
-    const { id, card } = event.payload;
-    const entry = entries.find((e) => e.card.id === id);
-    if (!entry) {
-      // The card may already have expired; render the new one normally.
-      addCard(card);
-      return;
-    }
-    if (entry.timer !== null) window.clearTimeout(entry.timer);
-    entry.card = card;
-    entry.remaining = card.ttl_ms;
-    const fresh = buildCard(card);
-    entry.node.replaceWith(fresh);
-    entry.node = fresh;
-    startTimer(entry);
-    // The replaced card may be shorter/taller (different Markdown body).
-    syncGeometry();
-  }),
+  listen<CardView>("card", (event) => addCard(event.payload), { target }),
+  listen<{ id: string; card: CardView }>(
+    "replace",
+    (event) => {
+      const { id, card } = event.payload;
+      const entry = entries.find((e) => e.card.id === id);
+      if (!entry) {
+        // The card may already have expired; render the new one normally.
+        addCard(card);
+        return;
+      }
+      if (entry.timer !== null) window.clearTimeout(entry.timer);
+      entry.card = card;
+      entry.remaining = card.ttl_ms;
+      const fresh = buildCard(card);
+      entry.node.replaceWith(fresh);
+      entry.node = fresh;
+      startTimer(entry);
+      // The replaced card may be shorter/taller (different Markdown body).
+      syncGeometry();
+    },
+    { target },
+  ),
   listen<UiState>("config-changed", (event) => {
     setMaxVisible(event.payload.max_visible);
     while (entries.length > maxVisible() && evictOldest()) {}

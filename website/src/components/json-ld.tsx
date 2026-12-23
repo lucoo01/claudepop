@@ -13,7 +13,7 @@ export function JsonLd({
     "@type": "SoftwareApplication",
     name: "Claudepop",
     applicationCategory: "DeveloperApplication",
-    operatingSystem: "Windows 11",
+    operatingSystem: "Windows 11, macOS",
     description: dict.meta.description,
     url: `${SITE_URL}/${lang}/`,
     downloadUrl: LATEST_RELEASE,

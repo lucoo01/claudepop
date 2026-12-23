@@ -1,6 +1,6 @@
 [package]
 name = "claudepop"
-version = "0.3.2"
+version = "0.4.0"
 description = "Cross-platform Claude Code notification surface with its own renderer"
 authors = ["lucoo01"]
 edition = "2021"
@@ -21,6 +21,9 @@ interprocess = "2"
 dirs = "5"
 anyhow = "1"
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
 
 [profile.release]
 opt-level = "s"

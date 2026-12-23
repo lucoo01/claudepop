@@ -445,12 +445,15 @@ pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
     }
     let url = ui_url("settings");
     let config = Config::load();
-    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
+    let w = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title(i18n::strings(Lang::from_config(&config)).settings_title)
         .inner_size(760.0, 720.0)
         .min_inner_size(560.0, 480.0)
         .resizable(true)
         .build()?;
+    // The focus guard hands focus back to the previous app whenever we become
+    // active; ask for the settings window explicitly so it wins that race.
+    let _ = w.set_focus();
     Ok(())
 }
 

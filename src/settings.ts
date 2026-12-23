@@ -611,7 +611,11 @@ function renderSystem(
   const updateHead = el("div", "block-head");
   updateHead.append(
     el("span", undefined, t("updateLabel")),
-    el("small", undefined, t("updateHint")),
+    el(
+      "small",
+      undefined,
+      t(ui.installable ? "updateHint" : "updateHintManual"),
+    ),
   );
   const updateActions = el("div", "update-actions");
   const checkBtn = button(t("checkUpdate"), "btn ghost");
@@ -630,12 +634,19 @@ function renderSystem(
 
   const showInfo = (info: UpdateInfo): void => {
     updateStatus.classList.remove("error");
-    if (info.available) {
+    if (info.available && ui.installable) {
       updateStatus.textContent = t("updateAvailable", {
         latest: info.latest,
         current: info.current,
       });
       installBtn.hidden = false;
+    } else if (info.available) {
+      // The user upgrades by rerunning the install command (see update.rs).
+      updateStatus.textContent = t("updateAvailableManual", {
+        latest: info.latest,
+        current: info.current,
+      });
+      installBtn.hidden = true;
     } else {
       updateStatus.textContent = t("updateLatest", {
         version: info.current,
@@ -769,6 +780,7 @@ async function main(): Promise<void> {
     panel_opacity: cfg.panel_opacity,
     font_scale: cfg.font_scale,
     version: "",
+    installable: false,
   }));
   const autostart = await invoke<boolean>("get_autostart").catch(() => false);
 

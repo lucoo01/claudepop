@@ -4,6 +4,7 @@
 //! One binary, several modes. The hook path (`hook`) is dispatched before any
 //! Tauri machinery is touched, so it costs a process start and nothing else.
 
+mod activation;
 mod autostart;
 mod config;
 mod daemon;
@@ -147,6 +148,7 @@ fn main() {
         // ---- one-shot administrative commands ----
         Some("install") => exit_with(report(install::run_install())),
         Some("uninstall") => exit_with(report(install::run_uninstall())),
+        Some("autostart") => exit_with(report(autostart::run(args.get(1).map(String::as_str)))),
         Some("status") => {
             let running = pipe::is_running();
             let spooled = spool::drain_preview();
@@ -208,10 +210,29 @@ USAGE:
   claudepop --settings              open the settings window
   claudepop install                 add hooks to ~/.claude/settings.json
   claudepop uninstall               remove our hooks and old notifiers' hooks
+  claudepop autostart on|off        start the daemon at login (used by install scripts)
   claudepop status                  is the daemon running, anything spooled
 ",
         ver = env!("CARGO_PKG_VERSION")
     );
+}
+
+/// A tray app: no Dock icon, no menu bar, and no window of ours may leave the
+/// editor without its keyboard.
+///
+/// Called from every entry point, because `Builder::setup` keeps only the last
+/// hook: a second `.setup(..)` silently replaces the first.
+fn start_as_tray_app(app: &mut tauri::App) {
+    // Without this the daemon takes the menu bar over the moment it starts.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    activation::spawn_guard(app.handle().clone());
+}
+
+/// Evaluated once: on macOS a `cargo test` / plain `cargo build` embeds an
+/// Info.plist per call, and a second one is a duplicate symbol.
+fn context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
 }
 
 fn base_builder() -> tauri::Builder<tauri::Wry> {
@@ -254,6 +275,7 @@ fn run_daemon() {
     crate::logline!("daemon starting, log at {}", logging::path_display());
 
     let builder = base_builder().setup(|app| {
+        start_as_tray_app(app);
         tray::install(app.handle())?;
         if let Err(e) = daemon::run(app.handle().clone()) {
             crate::logline!("daemon failed to start: {e}");
@@ -261,7 +283,7 @@ fn run_daemon() {
         Ok(())
     });
 
-    if let Err(e) = builder.run(tauri::generate_context!()) {
+    if let Err(e) = builder.run(context()) {
         crate::logline!("fatal: {e}");
         std::process::exit(1);
     }
@@ -277,6 +299,7 @@ fn run_demo() {
     }
 
     let builder = base_builder().setup(|app| {
+        start_as_tray_app(app);
         tray::install(app.handle())?;
         // Serve the pipe so the preview instance is complete, then show cards.
         if let Err(e) = daemon::run(app.handle().clone()) {
@@ -286,7 +309,7 @@ fn run_demo() {
         Ok(())
     });
 
-    if let Err(e) = builder.run(tauri::generate_context!()) {
+    if let Err(e) = builder.run(context()) {
         eprintln!("claudepop: fatal: {e}");
         std::process::exit(1);
     }
@@ -294,12 +317,13 @@ fn run_demo() {
 
 fn run_settings() {
     let builder = base_builder().setup(|app| {
+        start_as_tray_app(app);
         tray::install(app.handle())?;
         windows::open_settings(app.handle())?;
         Ok(())
     });
 
-    if let Err(e) = builder.run(tauri::generate_context!()) {
+    if let Err(e) = builder.run(context()) {
         eprintln!("claudepop: fatal: {e}");
         std::process::exit(1);
     }

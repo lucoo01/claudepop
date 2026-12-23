@@ -111,8 +111,13 @@ pub fn show_update_available(app: &AppHandle, info: &crate::update::UpdateInfo) 
     }
     let lang = Lang::from_config(&config);
     let s = i18n::strings(lang);
-    let body = s
-        .update_body
+    // Only Windows can replace its own executable (see update.rs).
+    let template = if cfg!(windows) {
+        s.update_body
+    } else {
+        s.update_body_manual
+    };
+    let body = template
         .replace("{latest}", &info.latest)
         .replace("{current}", &info.current);
     let card = CardView {
@@ -556,6 +561,8 @@ pub struct UiState {
     pub panel_opacity: f64,
     pub font_scale: f64,
     pub version: String,
+    /// Whether an "install the update" button makes sense on this platform.
+    pub installable: bool,
 }
 
 fn ui_state(config: &Config) -> UiState {
@@ -566,6 +573,7 @@ fn ui_state(config: &Config) -> UiState {
         panel_opacity: config.panel_opacity,
         font_scale: config.font_scale,
         version: env!("CARGO_PKG_VERSION").to_string(),
+        installable: cfg!(windows),
     }
 }
 

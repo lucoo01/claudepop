@@ -30,9 +30,9 @@ export const en: Dictionary = {
       "Claudepop moves Claude Code notifications out of the terminal and onto your desktop — a quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
     primaryCta: "Install in one line",
     secondaryCta: "View source on GitHub",
-    meta: "v0.3.2 · Tested on Windows 11 · MIT · ~26 MB resident",
+    meta: "v0.4.0 · Tested on Windows 11 & macOS · MIT · ~26 MB resident",
     platform:
-      "Tested on Windows 11. Windows 10 needs WebView2 and is untested. macOS / Linux are not implemented yet.",
+      "Tested on Windows 11 and macOS (Apple Silicon). Windows 10 needs WebView2 and is untested. Linux is not implemented yet.",
     scroll: "See how it works",
   },
   stats: [
@@ -201,7 +201,7 @@ export const en: Dictionary = {
       {
         kicker: "07 / Updates",
         title: "Auto-checked, one-click update",
-        body: "Checks GitHub Releases every 24 hours by default and flags new versions in the corner. One click in Settings downloads, replaces and restarts — no manual reinstall.",
+        body: "Checks GitHub Releases every 24 hours by default and flags new versions in the corner. One click in Settings downloads, replaces and restarts — no manual reinstall. On macOS the new version is announced and you rerun the install command.",
         visual: "update",
       },
     ],
@@ -278,7 +278,7 @@ export const en: Dictionary = {
         title: "System",
         rows: [
           { label: "Launch at login", hint: "On", on: true },
-          { label: "Version", hint: "v0.3.2", on: true },
+          { label: "Version", hint: "v0.4.0", on: true },
         ],
       },
     ],
@@ -305,7 +305,8 @@ export const en: Dictionary = {
     copied: "Copied",
     copyFailed: "Copy failed — select the command manually",
     note: "The script removes old claude-notify entries so one event doesn't fire twice.",
-    pin: "Pin a version: append -Version v0.3.2 to the second command.",
+    pin: "Pin a version: append -Version v0.4.0 to the second command.",
+    platformLabel: "Choose your platform",
     directLabel: "Only want the exe?",
     direct: "Download claudepop.exe",
     directNote: "This does not write hooks.",
@@ -315,6 +316,28 @@ export const en: Dictionary = {
       "claudepop uninstall — removes hooks only",
     ],
     allReleases: "All releases",
+  },
+  installMac: {
+    steps: [
+      { title: "Copy the command", body: "Open Terminal." },
+      {
+        title: "Run it",
+        body: "The script installs to ~/.local/bin/claudepop.",
+      },
+      {
+        title: "Restart Claude Code",
+        body: "Hooks load only for new sessions.",
+      },
+    ],
+    commandLabel: "Terminal",
+    directLabel: "Only want the file?",
+    pin: "Pin a version: replace the final bash with bash -s -- --version v0.4.0.",
+    direct: "Download claudepop-macos-universal.tar.gz",
+    directNote: "This does not write hooks.",
+    uninstall: [
+      "install.sh --uninstall — removes hooks, autostart, and the install directory; keeps your config",
+      "claudepop uninstall — removes hooks only",
+    ],
   },
   faq: {
     eyebrow: "FAQ",
@@ -327,11 +350,15 @@ export const en: Dictionary = {
     items: [
       {
         q: "Do I need Node or Rust?",
-        a: "No. The installer downloads a single exe, writes hooks, registers autostart, and starts the daemon.",
+        a: "No. The installer downloads a single executable, writes hooks, registers autostart, and starts the daemon.",
       },
       {
         q: "Does it support macOS or Linux?",
-        a: "Not yet. It's tested on Windows 11; macOS and Linux only have interface and safe-default implementations.",
+        a: `macOS yes. In Terminal, run: curl -fsSL https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh | bash. Linux is not implemented yet.`,
+      },
+      {
+        q: "Is macOS different from Windows?",
+        a: "In three ways. System Focus / Do Not Disturb is not detected, so use quiet hours and Pause. New versions are announced but not installed in-app: rerun the install command. And the first card takes about 3 seconds to appear after the daemon starts. Fullscreen apps are still respected and cards never steal focus.",
       },
       {
         q: "Does it work on Windows 10?",
@@ -347,11 +374,11 @@ export const en: Dictionary = {
       },
       {
         q: "How do I update?",
-        a: "Claudepop checks GitHub Releases every 24 hours by default and shows a corner card when a new version is available. Open Settings → System → Software update and click Update now to download, replace and restart. You can also run the install command again; config.json is preserved either way.",
+        a: "Claudepop checks GitHub Releases every 24 hours by default and shows a corner card when a new version is available. Open Settings → System → Software update and click Update now to download, replace and restart (there is no such button on macOS). You can also run the install command again; config.json is preserved either way.",
       },
       {
         q: "How do I uninstall?",
-        a: "install.ps1 -Uninstall removes hooks, autostart, and the install directory. claudepop uninstall removes hooks only. Your config stays in %APPDATA%\\claudepop.",
+        a: "install.ps1 -Uninstall removes hooks, autostart, and the install directory. claudepop uninstall removes hooks only. Your config stays in %APPDATA%\\claudepop. On macOS, install.sh --uninstall does the same and your config stays in ~/Library/Application Support/claudepop.",
       },
       {
         q: "Will it duplicate system notifications?",

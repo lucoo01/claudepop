@@ -5,6 +5,19 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.4.0",
+      date: "2026-12-23",
+      title: "支持 macOS",
+      body: "Claudepop 现在能在 macOS 上安装和使用：一行命令装好，卡片照常弹出，同样不抢焦点。",
+      bullets: [
+        "macOS 一行命令安装（Apple Silicon 已实测），开机自启通过 LaunchAgent 注册。",
+        "修复两个窗口都存在时，一张卡片会同时出现在角落面板和居中告警里的问题。",
+        "macOS 上不检测系统专注模式，也不做应用内更新：有新版本时提醒你重新运行安装命令。",
+      ],
+      href: `${REPO}/releases/tag/v0.4.0`,
+      compare: `${REPO}/compare/v0.3.2...v0.4.0`,
+    },
+    {
       version: "v0.3.2",
       date: "2026-12-23",
       title: "左键托盘图标直接打开设置",
@@ -144,6 +157,19 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.4.0",
+      date: "2026-12-23",
+      title: "macOS support",
+      body: "Claudepop now installs and runs on macOS: one command to install, the same cards, and no focus stealing.",
+      bullets: [
+        "One-line install on macOS (tested on Apple Silicon); autostart is registered as a LaunchAgent.",
+        "Fixed a card showing up in both the corner panel and the centred alert once both windows existed.",
+        "On macOS, system Focus is not detected and updates are announced rather than installed in-app: rerun the install command to upgrade.",
+      ],
+      href: `${REPO}/releases/tag/v0.4.0`,
+      compare: `${REPO}/compare/v0.3.2...v0.4.0`,
+    },
     {
       version: "v0.3.2",
       date: "2026-12-23",

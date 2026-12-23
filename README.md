@@ -11,7 +11,7 @@ Claude finished? A card in the corner. Claude is blocked on you? An alert in the
 [Website](https://claudepop.codx.cc) · [Download](https://github.com/lucoo01/claudepop/releases/latest) · [中文文档](README.zh-CN.md)
 
 [![Release](https://img.shields.io/github/v/release/lucoo01/claudepop?label=release)](https://github.com/lucoo01/claudepop/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2011-0078D6)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20macOS-0078D6)](#requirements)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 </div>
@@ -34,7 +34,7 @@ Claudepop keeps a small daemon running, receives events from Claude Code hooks, 
 - **Two levels of urgency.** Completion notices stack in a corner panel; blocking notices (permission, waiting for input, option choice) stay centred until dismissed.
 - **Readable cards.** Project pill and full path, conversation title, Markdown body with expand / collapse.
 - **Multi-session aware.** Dedupe per session and event kind, across both surfaces.
-- **Do not disturb, done properly.** Respects fullscreen apps, Windows Focus Assist, quiet hours, muted projects and a global pause. Deferred notices are delivered once conditions clear.
+- **Do not disturb, done properly.** Respects fullscreen apps, Focus Assist on Windows, quiet hours, muted projects and a global pause. Deferred notices are delivered once conditions clear.
 - **Yours to place.** Any corner, top / bottom centre, or drag the panel anywhere. Opacity and text size are adjustable.
 - **Never steals focus.** Both windows are non-activating, and notifications are reminders only: clicking one never opens, closes or rearranges your editor windows.
 - **Syncs where you are.** Optional Feishu / WeCom group-bot webhooks mirror every shown notification into a chat.
@@ -45,25 +45,41 @@ Claudepop keeps a small daemon running, receives events from Claude Code hooks, 
 
 ### One-liner (recommended)
 
+Windows (PowerShell):
+
 ```powershell
 iwr https://raw.githubusercontent.com/lucoo01/claudepop/master/install.ps1 -OutFile "$env:TEMP\claudepop-install.ps1"
 powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 ```
 
-The script downloads the latest release, installs it to `%LOCALAPPDATA%\Programs\Claudepop`, wires the Claude Code hooks, registers autostart and starts the daemon.
+The script downloads the latest release, installs it to `%LOCALAPPDATA%\Programs\Claudepop`, wires the Claude Code hooks, registers autostart and starts the daemon. Useful flags: `-Version v0.4.0` pins a release, `-NoAutostart` skips the startup entry.
+
+macOS (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh | bash
+```
+
+The script downloads the latest release (one binary for Apple Silicon and Intel), installs it to `~/.local/bin/claudepop`, wires the hooks, registers a LaunchAgent and starts the daemon. Useful flags: `--version v0.4.0` pins a release, `--no-autostart` skips the startup entry.
 
 **Restart your Claude Code session afterwards** - hooks are loaded per session.
 
-Useful flags: `-Version v0.3.2` pins a release, `-NoAutostart` skips the startup entry.
-
 ### Manual
 
-Download `claudepop.exe` from [Releases](https://github.com/lucoo01/claudepop/releases/latest), then run `claudepop install` once to register the hooks.
+Download `claudepop.exe` (Windows) or `claudepop-macos-universal.tar.gz` (macOS) from [Releases](https://github.com/lucoo01/claudepop/releases/latest), then run `claudepop install` once to register the hooks.
 
 ### Requirements
 
 - Windows 11 (WebView2 is included). Windows 10 works with the WebView2 runtime installed.
-- macOS / Linux: the interface exists but is not implemented yet.
+- macOS on Apple Silicon, tested on macOS 27. The same release file also contains an Intel build, which is produced by CI and has not been tested on hardware.
+- Linux: the interface exists but is not implemented yet.
+
+### What is different on macOS
+
+- **System Focus / Do Not Disturb is not detected.** macOS keeps that state private, so use Claudepop's own quiet hours and Pause instead. Fullscreen apps are still respected.
+- **The "already watching this project" rule does not apply.** Matching a window to a project needs Screen Recording access, so completion cards always show.
+- **No in-app update.** You are told when a new version is out; upgrade by running the install command again.
+- **The first card takes about 3 seconds** to appear after the daemon starts, while the WebView launches.
 
 ## Usage
 
@@ -75,6 +91,7 @@ Download `claudepop.exe` from [Releases](https://github.com/lucoo01/claudepop/re
 | `claudepop status` | Daemon status and queued notices |
 | `claudepop install` | Register Claude Code hooks only |
 | `claudepop uninstall` | Remove hooks and legacy notifiers |
+| `claudepop autostart on\|off` | Start the daemon at login (used by the install scripts) |
 
 Tray menu: Settings · Pause 1 hour · Resume · Show pending · Quit.
 
@@ -115,18 +132,20 @@ Three design choices worth knowing:
 
 ## Configuration
 
-All settings live in `%APPDATA%\claudepop\config.json`, or change them from the settings window. Autostart is the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Claudepop` registry value.
+All settings live in `%APPDATA%\claudepop\config.json`, or change them from the settings window. Autostart is the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Claudepop` registry value. On macOS the settings are `~/Library/Application Support/claudepop/config.json` and autostart is the `~/Library/LaunchAgents/com.lucoo01.claudepop.plist` file.
 
-Logs: `%LOCALAPPDATA%\claudepop\logs\daemon.log` (rotated at 1 MiB). The binary is a GUI-subsystem app, so this file is where to look when something misbehaves.
+Logs: `%LOCALAPPDATA%\claudepop\logs\daemon.log` (rotated at 1 MiB). The binary is a GUI-subsystem app, so this file is where to look when something misbehaves. On macOS: `~/Library/Application Support/claudepop/logs/daemon.log`.
 
 ## Build from source
 
-Requirements: Rust 1.77+, Node 18+, MSVC + Windows SDK, WebView2.
+Requirements: Rust 1.77+, Node 18+, and on Windows MSVC + Windows SDK + WebView2, on macOS Xcode Command Line Tools.
 
 ```bash
 npm install
-npm run tauri:build   # → src-tauri/target/release/claudepop.exe
+npm run tauri:build   # → src-tauri/target/release/claudepop.exe, or …/release/claudepop on macOS
 ```
+
+On macOS, `./install.sh` installs that local build; add `--target universal-apple-darwin` to the build command to produce the Intel + Apple Silicon file that the release ships.
 
 Run the tests (frame protocol concurrency, rules engine, i18n, quiet hours, transcript parsing, settings merge, webhook payloads, version comparison):
 

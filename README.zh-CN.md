@@ -11,7 +11,7 @@ Claude 跑完了？角落一张卡片。Claude 卡在等你？屏幕正中的大
 [官网](https://claudepop.codx.cc) · [下载](https://github.com/lucoo01/claudepop/releases/latest) · [English](README.md)
 
 [![Release](https://img.shields.io/github/v/release/lucoo01/claudepop?label=release)](https://github.com/lucoo01/claudepop/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2011-0078D6)](#系统要求)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20macOS-0078D6)](#系统要求)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 </div>
@@ -45,25 +45,41 @@ Claudepop 常驻一个轻量守护进程，通过 Claude Code hooks 接收事件
 
 ### 一行命令（推荐）
 
+Windows（PowerShell）：
+
 ```powershell
 iwr https://raw.githubusercontent.com/lucoo01/claudepop/master/install.ps1 -OutFile "$env:TEMP\claudepop-install.ps1"
 powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 ```
 
-脚本会下载最新 Release，安装到 `%LOCALAPPDATA%\Programs\Claudepop`，写入 Claude Code hooks，注册开机自启并启动守护进程。
+脚本会下载最新 Release，安装到 `%LOCALAPPDATA%\Programs\Claudepop`，写入 Claude Code hooks，注册开机自启并启动守护进程。常用参数：`-Version v0.4.0` 指定版本，`-NoAutostart` 不注册开机自启。
+
+macOS（终端）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh | bash
+```
+
+脚本会下载最新 Release（Apple Silicon 和 Intel 共用一个文件），安装到 `~/.local/bin/claudepop`，写入 hooks，注册 LaunchAgent 并启动守护进程。常用参数：`--version v0.4.0` 指定版本，`--no-autostart` 不注册开机自启。
 
 **装完请重启 Claude Code 会话** —— hooks 只对新会话加载。
 
-常用参数：`-Version v0.3.2` 指定版本，`-NoAutostart` 不注册开机自启。
-
 ### 手动安装
 
-从 [Releases](https://github.com/lucoo01/claudepop/releases/latest) 下载 `claudepop.exe`，然后运行一次 `claudepop install` 注册 hooks。
+从 [Releases](https://github.com/lucoo01/claudepop/releases/latest) 下载 `claudepop.exe`（Windows）或 `claudepop-macos-universal.tar.gz`（macOS），然后运行一次 `claudepop install` 注册 hooks。
 
 ### 系统要求
 
 - Windows 11（自带 WebView2）。Windows 10 需要先安装 WebView2 运行时。
-- macOS / Linux：接口已预留，尚未实现。
+- macOS Apple Silicon，已在 macOS 27 上实测。同一个 Release 文件里也包含 Intel 版本，由 CI 构建，没有在真机上测过。
+- Linux：接口已预留，尚未实现。
+
+### macOS 上的不同之处
+
+- **不检测系统的专注模式 / 勿扰。** macOS 不对外公开这个状态，请用 Claudepop 自己的勿扰时段和暂停；全屏应用仍然会被识别。
+- **「正在看这个项目就不打扰」的规则不生效。** 把窗口和项目对上号需要“屏幕录制”权限，所以完成卡片总是会显示。
+- **没有应用内更新。** 有新版本时会提醒你，重新运行安装命令即可升级。
+- **守护进程启动后第一张卡片要等约 3 秒**，这是 WebView 的启动时间。
 
 ## 使用
 
@@ -75,6 +91,7 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 | `claudepop status` | 守护进程状态与待投递数量 |
 | `claudepop install` | 只注册 Claude Code hooks |
 | `claudepop uninstall` | 移除 hooks 与旧的通知器 |
+| `claudepop autostart on\|off` | 开机自启开关（安装脚本使用） |
 
 托盘菜单：设置 · 暂停 1 小时 · 恢复 · 显示待处理 · 退出。
 
@@ -115,18 +132,20 @@ Claude Code hook（stdin JSON）
 
 ## 配置
 
-所有设置都在 `%APPDATA%\claudepop\config.json`，也可以直接在设置窗口里改。开机自启以注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Claudepop` 为准。
+所有设置都在 `%APPDATA%\claudepop\config.json`，也可以直接在设置窗口里改。开机自启以注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Claudepop` 为准。macOS 上设置在 `~/Library/Application Support/claudepop/config.json`，开机自启以 `~/Library/LaunchAgents/com.lucoo01.claudepop.plist` 为准。
 
-日志：`%LOCALAPPDATA%\claudepop\logs\daemon.log`（超过 1 MiB 轮转）。程序是 GUI 子系统应用，出问题时看这个文件。
+日志：`%LOCALAPPDATA%\claudepop\logs\daemon.log`（超过 1 MiB 轮转）。程序是 GUI 子系统应用，出问题时看这个文件。macOS 上是 `~/Library/Application Support/claudepop/logs/daemon.log`。
 
 ## 从源码构建
 
-需要 Rust 1.77+、Node 18+、MSVC + Windows SDK、WebView2。
+需要 Rust 1.77+、Node 18+，Windows 上另需 MSVC + Windows SDK + WebView2，macOS 上另需 Xcode Command Line Tools。
 
 ```bash
 npm install
-npm run tauri:build   # → src-tauri/target/release/claudepop.exe
+npm run tauri:build   # → src-tauri/target/release/claudepop.exe，macOS 上是 …/release/claudepop
 ```
+
+macOS 上运行 `./install.sh` 可以安装这个本地构建；构建命令加上 `--target universal-apple-darwin` 可以产出与 Release 相同的 Intel + Apple Silicon 文件。
 
 运行测试（帧协议并发、规则引擎、国际化、勿扰时段、transcript 解析、设置合并、webhook 消息、版本比较）：
 

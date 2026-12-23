@@ -4,6 +4,14 @@ on:
   push:
     tags:
       - "v*"
+  # Rebuild the assets of an existing release from its tag, e.g. after a runner
+  # outage cancelled a job. The tag must already exist.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build (e.g. v0.4.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -13,6 +21,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -34,6 +44,7 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: |
             src-tauri/target/release/claudepop.exe
@@ -43,9 +54,14 @@ jobs:
   # would be blocked by Gatekeeper until the project has a signing identity,
   # while a file fetched with curl carries no quarantine attribute.
   macos:
-    runs-on: macos-latest
+    # GitHub's arm64 macOS runners are routinely out of capacity and drop the
+    # job after 15 minutes. An Intel runner builds the same universal binary:
+    # both architectures are cross-compiled regardless of the host.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -72,5 +88,6 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: claudepop-macos-universal.tar.gz

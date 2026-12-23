@@ -54,6 +54,10 @@ pub struct Config {
     pub auto_update_check: bool,
     /// Text scale for cards and settings, 0.8–1.5 (1.0 = default).
     pub font_scale: f64,
+    /// Feishu (Lark) group bot webhook URL. Empty = disabled.
+    pub feishu_webhook: String,
+    /// WeCom (WeChat Work) group bot webhook URL. Empty = disabled.
+    pub wecom_webhook: String,
 }
 
 impl Default for Config {
@@ -79,6 +83,8 @@ impl Default for Config {
             quiet_end: "07:00".to_string(),
             auto_update_check: true,
             font_scale: 1.0,
+            feishu_webhook: String::new(),
+            wecom_webhook: String::new(),
         }
     }
 }
@@ -120,6 +126,11 @@ impl Config {
         self.max_visible = self.max_visible.clamp(1, 6);
         self.panel_opacity = self.panel_opacity.clamp(0.1, 1.0);
         self.font_scale = self.font_scale.clamp(0.8, 1.5);
+        // A pasted URL often carries surrounding whitespace. Invalid URLs are
+        // kept as-is: the test button and the send log tell the user, rather
+        // than silently discarding what they typed.
+        self.feishu_webhook = self.feishu_webhook.trim().to_string();
+        self.wecom_webhook = self.wecom_webhook.trim().to_string();
         self
     }
 
@@ -211,9 +222,22 @@ mod tests {
         let c: Config = serde_json::from_str(r#"{"info_position":"center"}"#).unwrap();
         assert_eq!(c.info_position, "center");
         assert!(c.respect_shell_state, "missing field keeps default");
+        assert_eq!(c.feishu_webhook, "", "webhooks default to disabled");
+        assert_eq!(c.wecom_webhook, "");
 
         let c: Config = serde_json::from_str(r#"{"future_field":true}"#).unwrap();
         assert_eq!(c.info_position, "corner");
+    }
+
+    #[test]
+    fn webhook_urls_are_trimmed_and_kept() {
+        let c = serde_json::from_str::<Config>(
+            r#"{"feishu_webhook":"  https://open.feishu.cn/hook/x  ","wecom_webhook":"https://qyapi.weixin.qq.com/hook?key=y"}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(c.feishu_webhook, "https://open.feishu.cn/hook/x");
+        assert_eq!(c.wecom_webhook, "https://qyapi.weixin.qq.com/hook?key=y");
     }
 
     #[test]

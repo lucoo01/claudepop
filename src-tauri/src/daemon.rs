@@ -20,7 +20,7 @@ use crate::i18n::{self, Lang};
 use crate::payload::Notice;
 use crate::platform;
 use crate::rules::{self, Decision, Env, Urgency};
-use crate::{pipe, spool, windows};
+use crate::{pipe, spool, webhook, windows};
 
 /// What the frontend receives for one card.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -228,6 +228,7 @@ pub fn handle_notice(app: &AppHandle, notice: Notice) {
                     if card.urgency == "action" && config.sound {
                         platform::current().beep();
                     }
+                    forward_webhooks(&config, &card);
                     show(app, surface, card);
                 }
             }
@@ -249,6 +250,26 @@ fn replace(app: &AppHandle, surface: windows::Surface, old_id: &str, card: CardV
     // If this key was dismissed a moment ago and the window is already hidden,
     // a bare emit would update an invisible window. Make sure it is shown.
     windows::show_ready(app, surface);
+}
+
+/// Mirror a newly shown card to the configured Feishu / WeCom bots.
+///
+/// Only called for cards that actually appear: dropped, deferred, muted or
+/// paused notices are never forwarded. Demo cards are skipped so `claudepop
+/// demo` cannot post into a real group.
+fn forward_webhooks(config: &Config, card: &CardView) {
+    if card.id.starts_with("demo-") {
+        return;
+    }
+    webhook::forward(
+        config,
+        &webhook::Summary {
+            project: card.project.clone(),
+            cwd: card.cwd.clone(),
+            title: card.title.clone(),
+            body: card.body.clone(),
+        },
+    );
 }
 
 /// Deliver a card to a surface that is known to be ready.
@@ -622,6 +643,33 @@ pub fn set_autostart(enabled: bool) -> Result<(), String> {
     crate::autostart::set_enabled(enabled)
 }
 
+/// Send one test message to the configured bot, so the settings page can tell
+/// the user whether a pasted URL works before a real notification fires.
+#[tauri::command]
+pub async fn test_webhook(kind: String) -> Result<(), String> {
+    let kind = webhook::BotKind::from_key(&kind)
+        .ok_or_else(|| format!("unknown webhook kind: {kind}"))?;
+    let config = Config::load();
+    let lang = Lang::from_config(&config);
+    let strings = i18n::strings(lang);
+    let url = match kind {
+        webhook::BotKind::Feishu => config.feishu_webhook.clone(),
+        webhook::BotKind::WeCom => config.wecom_webhook.clone(),
+    };
+    if url.trim().is_empty() {
+        return Err(strings.webhook_not_configured.to_string());
+    }
+    let summary = webhook::Summary {
+        project: "Claudepop".to_string(),
+        cwd: String::new(),
+        title: strings.webhook_test_title.to_string(),
+        body: strings.webhook_test_body.to_string(),
+    };
+    tauri::async_runtime::spawn_blocking(move || webhook::send(kind, &url, &summary))
+        .await
+        .map_err(|e| format!("webhook test task failed: {e}"))?
+}
+
 /// Emit whatever was deferred, e.g. when the shell leaves fullscreen.
 #[tauri::command]
 pub fn flush_pending(app: AppHandle) -> usize {
@@ -651,7 +699,10 @@ pub fn flush_pending(app: AppHandle) -> usize {
         };
         match previous {
             Some((old_id, old_surface)) => replace(&app, old_surface, &old_id, card),
-            None => show(&app, surface, card),
+            None => {
+                forward_webhooks(&config, &card);
+                show(&app, surface, card)
+            }
         }
         shown += 1;
     }

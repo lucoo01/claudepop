@@ -32,6 +32,8 @@ interface Config {
   quiet_end: string;
   auto_update_check: boolean;
   font_scale: number;
+  feishu_webhook: string;
+  wecom_webhook: string;
 }
 
 interface UpdateInfo {
@@ -343,6 +345,111 @@ function renderNotifications(cfg: Config, panel: HTMLElement): void {
       }),
     ),
   );
+  renderWebhooks(cfg, panel);
+}
+
+/** One bot URL field with a save-on-change input and a "Test" button. */
+function webhookField(
+  cfg: Config,
+  kind: "feishu" | "wecom",
+  field: "feishu_webhook" | "wecom_webhook",
+  label: string,
+  hint: string,
+  placeholder: string,
+): HTMLElement {
+  const wrap = el("div", "webhook-field");
+  const head = el("div", "block-head");
+  head.append(el("span", undefined, label), el("small", undefined, hint));
+
+  const input = textInput(placeholder);
+  input.value = cfg[field];
+  input.spellcheck = false;
+
+  const status = el("div", "hint webhook-status");
+  const test = button(t("webhookTest"), "btn ghost");
+  let statusTimer: number | null = null;
+
+  const showResult = (text: string, error: boolean): void => {
+    status.textContent = text;
+    status.classList.toggle("error", error);
+    if (statusTimer !== null) window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(() => {
+      status.textContent = "";
+      status.classList.remove("error");
+    }, 8000);
+  };
+
+  // Save on blur/Enter rather than per keystroke: every save rewrites the
+  // config file and emits config-changed to all windows.
+  const commit = (): void => {
+    const url = input.value.trim();
+    input.value = url;
+    cfg[field] = url;
+    void save(cfg);
+  };
+  input.addEventListener("change", commit);
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") input.blur();
+  });
+
+  test.addEventListener("click", async () => {
+    const url = input.value.trim();
+    if (!url) {
+      showResult(t("webhookTestEmpty"), true);
+      return;
+    }
+    cfg[field] = url;
+    test.disabled = true;
+    const label = test.textContent;
+    test.textContent = t("webhookTesting");
+    try {
+      // The backend reads the saved config, so persist before testing.
+      if (!(await save(cfg))) return;
+      await invoke("test_webhook", { kind });
+      showResult(t("webhookTestOk"), false);
+    } catch (e) {
+      showResult(t("webhookTestFailed", { error: String(e) }), true);
+    } finally {
+      test.disabled = false;
+      test.textContent = label;
+    }
+  });
+
+  const controls = el("div", "mute-add");
+  controls.append(input, test);
+  wrap.append(head, controls, status);
+  return wrap;
+}
+
+function renderWebhooks(cfg: Config, panel: HTMLElement): void {
+  const wrap = el("div", "block webhooks");
+  const head = el("div", "block-head");
+  head.append(
+    el("span", undefined, t("webhooksTitle")),
+    el("small", undefined, t("webhooksHint")),
+  );
+  wrap.appendChild(head);
+  wrap.appendChild(
+    webhookField(
+      cfg,
+      "feishu",
+      "feishu_webhook",
+      t("feishuWebhookLabel"),
+      t("feishuWebhookHint"),
+      t("feishuWebhookPlaceholder"),
+    ),
+  );
+  wrap.appendChild(
+    webhookField(
+      cfg,
+      "wecom",
+      "wecom_webhook",
+      t("wecomWebhookLabel"),
+      t("wecomWebhookHint"),
+      t("wecomWebhookPlaceholder"),
+    ),
+  );
+  panel.appendChild(wrap);
 }
 
 function renderPosition(cfg: Config, panel: HTMLElement): void {

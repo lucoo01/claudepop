@@ -5,6 +5,19 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.3.0",
+      date: "2026-12-21",
+      title: "通知同步到飞书 / 企业微信",
+      body: "通知现在可以同时发到飞书或企业微信群机器人，离开电脑也能在手机上收到。",
+      bullets: [
+        "设置 → 通知 → 外部同步：填写飞书 / 企业微信群机器人 webhook，留空即关闭。",
+        "每个地址旁有「测试」按钮，保存前就能确认配置是否有效。",
+        "同步内容包含项目、标题、正文与工作目录；被勿扰、静音或暂停挡下的通知不会外发。",
+      ],
+      href: `${REPO}/releases/tag/v0.3.0`,
+      compare: `${REPO}/compare/v0.2.9...v0.3.0`,
+    },
+    {
       version: "v0.2.9",
       date: "2026-12-21",
       title: "新 Logo，角落面板不再出现滚动条",
@@ -108,6 +121,19 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.3.0",
+      date: "2026-12-21",
+      title: "Notifications sync to Feishu / WeCom",
+      body: "Notifications can now be mirrored into Feishu or WeCom group bots, so you can follow them from your phone.",
+      bullets: [
+        "Settings → Notifications → External sync: paste Feishu / WeCom group-bot webhooks; leave empty to disable.",
+        "A Test button next to each URL verifies the configuration before you rely on it.",
+        "Messages include the project, title, body and working directory; notices held back by quiet hours, mute or pause are not sent.",
+      ],
+      href: `${REPO}/releases/tag/v0.3.0`,
+      compare: `${REPO}/compare/v0.2.9...v0.3.0`,
+    },
     {
       version: "v0.2.9",
       date: "2026-12-21",

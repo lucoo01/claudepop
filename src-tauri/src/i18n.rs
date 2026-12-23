@@ -41,6 +41,10 @@ pub struct Strings {
     pub update_title: &'static str,
     pub update_body: &'static str,
     pub update_subtitle: &'static str,
+
+    pub webhook_test_title: &'static str,
+    pub webhook_test_body: &'static str,
+    pub webhook_not_configured: &'static str,
 }
 
 static ZH: Strings = Strings {
@@ -72,6 +76,10 @@ static ZH: Strings = Strings {
     update_title: "发现新版本",
     update_body: "新版本 v{latest} 已发布（当前 v{current}）。点击卡片打开设置，一键更新。",
     update_subtitle: "软件更新",
+
+    webhook_test_title: "Claudepop 测试消息",
+    webhook_test_body: "如果你在群里看到这条消息，说明 webhook 配置成功。",
+    webhook_not_configured: "请先填写机器人 webhook 地址。",
 };
 
 static EN: Strings = Strings {
@@ -103,6 +111,10 @@ static EN: Strings = Strings {
     update_title: "Update available",
     update_body: "Version {latest} is out (you have {current}). Click to open Settings and update.",
     update_subtitle: "Software update",
+
+    webhook_test_title: "Claudepop test message",
+    webhook_test_body: "If you can read this in the group, the webhook is configured correctly.",
+    webhook_not_configured: "Fill in the bot webhook URL first.",
 };
 
 pub fn strings(lang: Lang) -> &'static Strings {

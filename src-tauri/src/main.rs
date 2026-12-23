@@ -19,6 +19,7 @@ mod rules;
 mod spool;
 mod tray;
 mod update;
+mod webhook;
 mod win_style;
 mod windows;
 
@@ -236,6 +237,7 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
             daemon::get_autostart,
             daemon::set_autostart,
             daemon::open_settings,
+            daemon::test_webhook,
             update::check_update,
             update::get_update_status,
             update::install_update,

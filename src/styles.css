@@ -780,6 +780,26 @@ body {
   font-size: calc(11.5px * var(--font-scale, 1));
 }
 
+/* Bot webhook fields: label, URL + test button, then the test result. */
+.webhook-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 0;
+}
+
+.webhook-field + .webhook-field {
+  border-top: 1px dashed var(--divider);
+}
+
+.webhook-status {
+  min-height: 15px;
+}
+
+.webhook-status.error {
+  color: var(--accent-action);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

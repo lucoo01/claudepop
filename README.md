@@ -70,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 3. 注册开机自启；
 4. 启动守护进程。
 
-指定版本：加 `-Version v0.2.9`。
+指定版本：加 `-Version v0.3.0`。
 
 **更新到新版**：程序默认每 24 小时自动检查一次 GitHub Releases，发现新版本会在角落弹出提醒；也可以打开 **设置 → 系统 → 软件更新**，点击「检查更新」并「立即更新」，下载后自动替换并重启守护进程，`config.json` 设置保留。也可以再次运行上面两条安装命令手动更新。
 
@@ -120,6 +120,8 @@ claudepop uninstall    # 移除自身与旧通知器条目
 | action | `Notification`：`permission_prompt` / `idle_prompt` / `elicitation_*` / `agent_needs_input` | 居中大卡片，直到点击或 Esc |
 
 完成通知的位置（屏幕中央、四角或上中 / 下中）、停留时长、最大条数都可以在设置里调整；关闭「操作卡居中」后，操作卡也走角落面板。
+
+通知也可以同步到飞书 / 企业微信群机器人：在「设置 → 通知 → 外部同步」填写 webhook 地址（留空即关闭），每个地址旁有「测试」按钮。被勿扰、静音或暂停挡下的通知不会外发。
 
 通知窗口（520px 宽）顶部显示项目名与完整路径；标题取 Claude 的对话标题（`ai-title`，回退到最后一条用户输入），正文按 Markdown 渲染；默认折叠约 3 行，可展开查看全部内容。角落面板可按住卡片顶部拖动到任意位置并记住位置；重新选择角落可复位。
 

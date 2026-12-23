@@ -6,9 +6,21 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
-import { el } from "./ipc";
+import { CardView, el } from "./ipc";
+import { renderMarkdown } from "./markdown";
 import { applyFontScale, applyTheme } from "./theme";
 import type { UiState } from "./ui";
+
+/** Mirror of config.rs::ProjectRule. */
+interface ProjectRule {
+  project: string;
+  mute: boolean;
+  info_ttl_ms: number | null;
+  sound: boolean | null;
+  webhook_route: string;
+  webhook_url: string;
+  webhook_kind: string;
+}
 
 /** Mirror of config.rs::Config. */
 interface Config {
@@ -34,6 +46,14 @@ interface Config {
   font_scale: number;
   feishu_webhook: string;
   wecom_webhook: string;
+  project_rules: ProjectRule[];
+}
+
+/** Mirror of history.rs::HistoryEntry. */
+interface HistoryEntry {
+  at_ms: number;
+  surface: string;
+  card: CardView;
 }
 
 interface UpdateInfo {
@@ -522,48 +542,174 @@ function renderPosition(cfg: Config, panel: HTMLElement): void {
   );
   panel.appendChild(times);
 
-  const muted = el("div", "block");
+  renderProjectRules(cfg, panel);
+}
+
+/** One project rule: mute, TTL, sound and webhook routing. */
+function ruleCard(
+  cfg: Config,
+  rule: ProjectRule,
+  index: number,
+  rerender: () => void,
+): HTMLElement {
+  const box = el("div", "rule-card");
+
+  const head = el("div", "rule-head");
+  head.appendChild(el("span", "rule-project", rule.project));
+  const remove = el("button", "chip-remove", "✕");
+  remove.title = t("ruleRemove");
+  remove.setAttribute("aria-label", t("ruleRemove"));
+  remove.addEventListener("click", () => {
+    cfg.project_rules.splice(index, 1);
+    rerender();
+    void save(cfg);
+  });
+  head.appendChild(remove);
+
+  const controls = el("div", "rule-controls");
+
+  const mute = el("label", "rule-control");
+  mute.append(
+    checkbox(rule.mute, (v) => {
+      rule.mute = v;
+      void save(cfg);
+    }),
+    el("span", undefined, t("ruleMute")),
+  );
+
+  const ttl = el("label", "rule-control");
+  const ttlInput = el("input");
+  ttlInput.type = "number";
+  ttlInput.min = "2";
+  ttlInput.max = "30";
+  ttlInput.step = "1";
+  ttlInput.placeholder = t("ruleDefault");
+  ttlInput.value = rule.info_ttl_ms
+    ? String(Math.round(rule.info_ttl_ms / 1000))
+    : "";
+  ttlInput.addEventListener("change", () => {
+    const value = Number(ttlInput.value);
+    rule.info_ttl_ms =
+      ttlInput.value.trim() && Number.isFinite(value)
+        ? Math.min(30, Math.max(2, value)) * 1000
+        : null;
+    ttlInput.value = rule.info_ttl_ms
+      ? String(rule.info_ttl_ms / 1000)
+      : "";
+    void save(cfg);
+  });
+  ttl.append(el("span", undefined, t("ruleTtl")), ttlInput);
+
+  const sound = el("label", "rule-control");
+  sound.append(
+    el("span", undefined, t("ruleSound")),
+    select(
+      [
+        ["default", t("ruleDefault")],
+        ["on", t("ruleOn")],
+        ["off", t("ruleOff")],
+      ],
+      rule.sound === null ? "default" : rule.sound ? "on" : "off",
+      (v) => {
+        rule.sound = v === "default" ? null : v === "on";
+        void save(cfg);
+      },
+    ),
+  );
+
+  const route = el("label", "rule-control");
+  route.append(
+    el("span", undefined, t("ruleWebhook")),
+    select(
+      [
+        ["default", t("ruleDefault")],
+        ["off", t("ruleOff")],
+        ["feishu", t("ruleFeishuOnly")],
+        ["wecom", t("ruleWecomOnly")],
+        ["custom", t("ruleCustom")],
+      ],
+      rule.webhook_route || "default",
+      (v) => {
+        rule.webhook_route = v;
+        rerender();
+        void save(cfg);
+      },
+    ),
+  );
+
+  controls.append(mute, ttl, sound, route);
+  box.append(head, controls);
+
+  if (rule.webhook_route === "custom") {
+    const custom = el("div", "rule-controls rule-custom");
+    custom.append(
+      select(
+        [
+          ["feishu", t("feishuWebhookLabel")],
+          ["wecom", t("wecomWebhookLabel")],
+        ],
+        rule.webhook_kind === "wecom" ? "wecom" : "feishu",
+        (v) => {
+          rule.webhook_kind = v;
+          void save(cfg);
+        },
+      ),
+    );
+    const url = textInput(t("ruleUrlPlaceholder"));
+    url.value = rule.webhook_url;
+    url.addEventListener("change", () => {
+      rule.webhook_url = url.value.trim();
+      url.value = rule.webhook_url;
+      void save(cfg);
+    });
+    custom.append(url);
+    box.appendChild(custom);
+  }
+
+  return box;
+}
+
+function renderProjectRules(cfg: Config, panel: HTMLElement): void {
+  const wrap = el("div", "block");
   const head = el("div", "block-head");
   head.append(
-    el("span", undefined, t("mutedLabel")),
-    el("small", undefined, t("mutedHint")),
+    el("span", undefined, t("rulesLabel")),
+    el("small", undefined, t("rulesHint")),
   );
-  const chips = el("div", "chips");
+  const list = el("div", "rule-list");
+  wrap.append(head, list);
 
-  const renderMuted = (): void => {
-    chips.replaceChildren();
-    if (cfg.muted_projects.length === 0) {
-      chips.appendChild(el("span", "hint", t("mutedEmpty")));
+  const render = (): void => {
+    list.replaceChildren();
+    if (cfg.project_rules.length === 0) {
+      list.appendChild(el("span", "hint", t("rulesEmpty")));
       return;
     }
-    for (const project of cfg.muted_projects) {
-      const chip = el("span", "chip");
-      chip.appendChild(el("span", undefined, project));
-      const remove = el("button", "chip-remove", "✕");
-      remove.title = t("muteRemove");
-      remove.setAttribute("aria-label", t("muteRemove"));
-      remove.addEventListener("click", () => {
-        cfg.muted_projects = cfg.muted_projects.filter((p) => p !== project);
-        renderMuted();
-        void save(cfg);
-      });
-      chip.appendChild(remove);
-      chips.appendChild(chip);
-    }
+    cfg.project_rules.forEach((rule, index) =>
+      list.appendChild(ruleCard(cfg, rule, index, render)),
+    );
   };
-  renderMuted();
+  render();
 
-  const input = textInput(t("mutePlaceholder"));
-  const add = button(t("muteAdd"), "btn ghost");
+  const input = textInput(t("rulePlaceholder"));
+  const add = button(t("ruleAdd"), "btn ghost");
   const addProject = (): void => {
     const value = input.value.trim();
     if (!value) return;
-    const exists = cfg.muted_projects.some(
-      (p) => p.toLowerCase() === value.toLowerCase(),
+    const exists = cfg.project_rules.some(
+      (r) => r.project.toLowerCase() === value.toLowerCase(),
     );
     if (!exists) {
-      cfg.muted_projects.push(value);
-      renderMuted();
+      cfg.project_rules.push({
+        project: value,
+        mute: false,
+        info_ttl_ms: null,
+        sound: null,
+        webhook_route: "default",
+        webhook_url: "",
+        webhook_kind: "feishu",
+      });
+      render();
       void save(cfg);
     }
     input.value = "";
@@ -575,8 +721,8 @@ function renderPosition(cfg: Config, panel: HTMLElement): void {
 
   const addRow = el("div", "mute-add");
   addRow.append(input, add);
-  muted.append(head, chips, addRow);
-  panel.appendChild(muted);
+  wrap.appendChild(addRow);
+  panel.appendChild(wrap);
 }
 
 function renderSystem(
@@ -757,12 +903,127 @@ function renderSystem(
   panel.appendChild(about);
 }
 
+/** One history entry: meta line, title, and a clamped Markdown body that
+ * expands on click. */
+function historyItem(entry: HistoryEntry): HTMLElement {
+  const item = el("div", "history-item");
+  item.dataset.urgency = entry.card.urgency;
+
+  const head = el("div", "history-head");
+  head.append(
+    el("span", "dot"),
+    el("span", "history-project", entry.card.project || "?"),
+    el(
+      "span",
+      "history-time",
+      new Date(entry.at_ms).toLocaleString(),
+    ),
+  );
+
+  const title = el("div", "history-title", entry.card.title);
+  const body = el("div", "history-body");
+  const md = el("div", "md");
+  md.innerHTML = renderMarkdown(entry.card.body);
+  body.appendChild(md);
+  body.addEventListener("click", () => body.classList.toggle("expanded"));
+
+  item.append(head, title, body);
+  return item;
+}
+
+/**
+ * Notification history. Returns the loader so the tab can refresh itself
+ * every time it is opened (the list lives on disk, written by the daemon).
+ */
+function renderHistory(panel: HTMLElement): () => void {
+  const toolbar = el("div", "history-toolbar");
+  const search = textInput(t("historySearchPlaceholder"));
+  const refresh = button(t("historyRefresh"), "btn ghost");
+  const clear = button(t("historyClear"), "btn danger");
+  toolbar.append(search, refresh, clear);
+
+  const confirm = el("div", "confirm");
+  confirm.hidden = true;
+  const yes = button(t("historyClearYes"), "btn danger");
+  const no = button(t("resetCancel"), "btn ghost");
+  confirm.append(
+    el("span", undefined, t("historyClearConfirm")),
+    yes,
+    no,
+  );
+
+  const count = el("p", "hint");
+  const list = el("div", "history-list");
+  panel.append(toolbar, confirm, count, list);
+
+  let entries: HistoryEntry[] = [];
+
+  const render = (): void => {
+    const query = search.value.trim().toLowerCase();
+    const shown = entries.filter(
+      (e) =>
+        !query ||
+        [e.card.title, e.card.body, e.card.project, e.card.cwd].some((v) =>
+          v.toLowerCase().includes(query),
+        ),
+    );
+    count.textContent = t("historyCount", {
+      n: shown.length,
+      total: entries.length,
+    });
+    list.replaceChildren();
+    if (shown.length === 0) {
+      list.appendChild(
+        el(
+          "span",
+          "hint",
+          entries.length > 0 ? t("historyNoMatch") : t("historyEmpty"),
+        ),
+      );
+      return;
+    }
+    for (const entry of shown) list.appendChild(historyItem(entry));
+  };
+
+  const load = async (): Promise<void> => {
+    try {
+      entries = await invoke<HistoryEntry[]>("get_history");
+    } catch (e) {
+      entries = [];
+      count.textContent = t("historyLoadFailed", { error: String(e) });
+      count.classList.add("error");
+      return;
+    }
+    count.classList.remove("error");
+    render();
+  };
+
+  search.addEventListener("input", render);
+  refresh.addEventListener("click", () => void load());
+  clear.addEventListener("click", () => {
+    confirm.hidden = false;
+  });
+  no.addEventListener("click", () => {
+    confirm.hidden = true;
+  });
+  yes.addEventListener("click", async () => {
+    await invoke("clear_history").catch(() => {});
+    confirm.hidden = true;
+    entries = [];
+    render();
+  });
+
+  return () => void load();
+}
+
 interface Category {
   key: string;
   label: string;
   title: string;
   desc: string;
   render: (panel: HTMLElement) => void;
+  /** Runs every time the tab is selected (used to reload live data). */
+  onShow?: () => void;
 }
 
 async function main(): Promise<void> {
@@ -806,6 +1067,18 @@ async function main(): Promise<void> {
       render: (panel) => renderNotifications(cfg, panel),
     },
     {
+      key: "history",
+      label: t("tabHistory"),
+      title: t("sectionHistory"),
+      desc: t("historyDesc"),
+      render: (panel) => {
+        loadHistory = renderHistory(panel);
+      },
+      // Reload whenever the tab opens: the daemon appends to the file while
+      // the settings window may be sitting open.
+      onShow: () => loadHistory?.(),
+    },
+    {
       key: "position",
       label: t("tabPosition"),
       title: t("sectionPosition"),
@@ -823,6 +1096,7 @@ async function main(): Promise<void> {
 
   const panels = new Map<string, HTMLElement>();
   const tabButtons: HTMLButtonElement[] = [];
+  let loadHistory: (() => void) | null = null;
 
   for (const category of categories) {
     const tab = el("button", "tab", category.label);
@@ -848,6 +1122,7 @@ async function main(): Promise<void> {
     for (const tab of tabButtons) {
       tab.classList.toggle("active", tab.dataset.category === key);
     }
+    categories.find((c) => c.key === key)?.onShow?.();
   }
 
   selectCategory("appearance");

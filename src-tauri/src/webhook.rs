@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::config::Config;
+use crate::config::{Config, ProjectRule};
 
 /// WeCom caps a markdown message at 4096 bytes; keep a margin.
 const WECOM_MAX_BYTES: usize = 3800;
@@ -194,17 +194,47 @@ pub fn send(kind: BotKind, url: &str, summary: &Summary) -> Result<(), String> {
     Ok(())
 }
 
-/// Fire-and-forget: one thread per configured bot.
-pub fn forward(config: &Config, summary: &Summary) {
-    for (kind, url) in [
-        (BotKind::Feishu, config.feishu_webhook.as_str()),
-        (BotKind::WeCom, config.wecom_webhook.as_str()),
-    ] {
-        let url = url.trim();
-        if url.is_empty() {
-            continue;
+fn push_target(out: &mut Vec<(BotKind, String)>, kind: BotKind, url: &str) {
+    let url = url.trim();
+    if !url.is_empty() {
+        out.push((kind, url.to_string()));
+    }
+}
+
+/// Which bots should receive a card. A project rule can narrow or redirect:
+/// `default` uses the global webhooks, `off` sends nothing, `feishu` / `wecom`
+/// keep only that bot, and `custom` uses the rule's own URL.
+pub fn targets_for(config: &Config, rule: Option<&ProjectRule>) -> Vec<(BotKind, String)> {
+    let route = rule.map(|r| r.webhook_route.as_str()).unwrap_or("default");
+    let mut targets = Vec::new();
+    match route {
+        "off" => {}
+        "feishu" => push_target(&mut targets, BotKind::Feishu, &config.feishu_webhook),
+        "wecom" => push_target(&mut targets, BotKind::WeCom, &config.wecom_webhook),
+        "custom" => {
+            let (kind, url) = rule
+                .map(|r| {
+                    let kind = if r.webhook_kind == "wecom" {
+                        BotKind::WeCom
+                    } else {
+                        BotKind::Feishu
+                    };
+                    (kind, r.webhook_url.as_str())
+                })
+                .unwrap_or((BotKind::Feishu, ""));
+            push_target(&mut targets, kind, url);
         }
-        let url = url.to_string();
+        _ => {
+            push_target(&mut targets, BotKind::Feishu, &config.feishu_webhook);
+            push_target(&mut targets, BotKind::WeCom, &config.wecom_webhook);
+        }
+    }
+    targets
+}
+
+/// Fire-and-forget: one thread per target so a slow bot never blocks the pipe.
+pub fn forward_to(targets: Vec<(BotKind, String)>, summary: &Summary) {
+    for (kind, url) in targets {
         let summary = summary.clone();
         std::thread::spawn(move || match send(kind, &url, &summary) {
             Ok(()) => crate::logline!("webhook {} sent", kind.key()),
@@ -291,6 +321,43 @@ mod tests {
         assert_eq!(BotKind::from_key("wecom"), Some(BotKind::WeCom));
         assert_eq!(BotKind::from_key("other"), None);
         assert_eq!(BotKind::Feishu.key(), "feishu");
+    }
+
+    #[test]
+    fn project_routing_selects_targets() {
+        let config = Config {
+            feishu_webhook: "https://feishu.example/hook".into(),
+            wecom_webhook: "https://wecom.example/hook".into(),
+            ..Config::default()
+        };
+        // No rule: both configured bots.
+        assert_eq!(targets_for(&config, None).len(), 2);
+        // Off: nothing, even with global webhooks set.
+        let off = ProjectRule {
+            webhook_route: "off".into(),
+            ..Default::default()
+        };
+        assert!(targets_for(&config, Some(&off)).is_empty());
+        // Narrow to one bot.
+        let feishu = ProjectRule {
+            webhook_route: "feishu".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            targets_for(&config, Some(&feishu)),
+            vec![(BotKind::Feishu, "https://feishu.example/hook".to_string())]
+        );
+        // Custom URL with its own platform.
+        let custom = ProjectRule {
+            webhook_route: "custom".into(),
+            webhook_kind: "wecom".into(),
+            webhook_url: " https://other.example/hook ".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            targets_for(&config, Some(&custom)),
+            vec![(BotKind::WeCom, "https://other.example/hook".to_string())]
+        );
     }
 
     /// One-shot HTTP server: returns the URL to POST to and the raw request it

@@ -47,7 +47,7 @@ const svg = `
   <text x="72" y="286" font-family="Segoe UI, Arial, sans-serif" font-size="66" font-weight="600" letter-spacing="-2" fill="#f5f3f0">Be there when</text>
   <text x="72" y="360" font-family="Segoe UI, Arial, sans-serif" font-size="66" font-weight="600" letter-spacing="-2" fill="url(#headline)">Claude needs you.</text>
   <text x="72" y="420" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#a8a7b2">Desktop notifications for Claude Code.</text>
-  <text x="72" y="560" font-family="Consolas, monospace" font-size="18" fill="#6f6e7a">v0.4.0 · Windows · macOS · MIT</text>
+  <text x="72" y="560" font-family="Consolas, monospace" font-size="18" fill="#6f6e7a">v0.5.0 · Windows · macOS · MIT</text>
 
   <g transform="translate(688 248)">
     <rect width="440" height="168" rx="18" fill="#1c1b1f" stroke="#ffffff" stroke-opacity="0.14"/>

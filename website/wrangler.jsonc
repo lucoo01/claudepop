@@ -8,5 +8,11 @@
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"
-  }
+  },
+  "routes": [
+    {
+      "pattern": "claudepop.codx.cc",
+      "custom_domain": true
+    }
+  ]
 }

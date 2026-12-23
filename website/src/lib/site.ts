@@ -22,6 +22,6 @@ export const INSTALL_COMMAND_MAC = `curl -fsSL ${INSTALL_SCRIPT_MAC} | bash`;
 
 export const DIRECT_DOWNLOAD_MAC = `${LATEST_RELEASE}/download/claudepop-macos-universal.tar.gz`;
 
-export const VERSION = "v0.4.0";
+export const VERSION = "v0.5.0";
 
 export const OG_IMAGE = "/og.png";

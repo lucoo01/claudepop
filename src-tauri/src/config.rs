@@ -9,6 +9,64 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+/// Per-project overrides, matched by project name (case-insensitive).
+/// Unset fields inherit the global config.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectRule {
+    /// Project name as shown on the card (the working directory's leaf).
+    pub project: String,
+    pub mute: bool,
+    /// Overrides `Config::info_ttl_ms` for this project.
+    pub info_ttl_ms: Option<u64>,
+    /// Overrides `Config::sound` for this project.
+    pub sound: Option<bool>,
+    /// `default` | `off` | `feishu` | `wecom` | `custom`
+    pub webhook_route: String,
+    /// Target URL when `webhook_route` is `custom`.
+    pub webhook_url: String,
+    /// `feishu` | `wecom` when `webhook_route` is `custom`.
+    pub webhook_kind: String,
+}
+
+impl ProjectRule {
+    /// Trim and clamp one rule; `None` when it cannot match anything.
+    fn normalized(mut self) -> Option<Self> {
+        self.project = self.project.trim().to_string();
+        if self.project.is_empty() {
+            return None;
+        }
+        self.info_ttl_ms = self.info_ttl_ms.map(|ms| ms.clamp(2000, 30_000));
+        if !matches!(
+            self.webhook_route.as_str(),
+            "default" | "off" | "feishu" | "wecom" | "custom"
+        ) {
+            self.webhook_route = "default".to_string();
+        }
+        if !matches!(self.webhook_kind.as_str(), "feishu" | "wecom") {
+            self.webhook_kind = "feishu".to_string();
+        }
+        self.webhook_url = self.webhook_url.trim().to_string();
+        Some(self)
+    }
+
+    /// Fold a duplicate rule into `self`: booleans OR, unset fields fill in.
+    fn merge(&mut self, from: ProjectRule) {
+        self.mute |= from.mute;
+        if self.info_ttl_ms.is_none() {
+            self.info_ttl_ms = from.info_ttl_ms;
+        }
+        if self.sound.is_none() {
+            self.sound = from.sound;
+        }
+        if self.webhook_route == "default" && from.webhook_route != "default" {
+            self.webhook_route = from.webhook_route;
+            self.webhook_url = from.webhook_url;
+            self.webhook_kind = from.webhook_kind;
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -58,6 +116,8 @@ pub struct Config {
     pub feishu_webhook: String,
     /// WeCom (WeChat Work) group bot webhook URL. Empty = disabled.
     pub wecom_webhook: String,
+    /// Per-project overrides, matched by project name.
+    pub project_rules: Vec<ProjectRule>,
 }
 
 impl Default for Config {
@@ -85,6 +145,7 @@ impl Default for Config {
             font_scale: 1.0,
             feishu_webhook: String::new(),
             wecom_webhook: String::new(),
+            project_rules: Vec::new(),
         }
     }
 }
@@ -131,6 +192,39 @@ impl Config {
         // than silently discarding what they typed.
         self.feishu_webhook = self.feishu_webhook.trim().to_string();
         self.wecom_webhook = self.wecom_webhook.trim().to_string();
+
+        // Fold the legacy mute list into project rules and clear it: the
+        // settings UI edits one list. `is_muted` still honours the old field
+        // in case a config is used without passing through here.
+        for name in std::mem::take(&mut self.muted_projects) {
+            let name = name.trim();
+            if name.is_empty() {
+                continue;
+            }
+            match self
+                .project_rules
+                .iter_mut()
+                .find(|r| r.project.eq_ignore_ascii_case(name))
+            {
+                Some(rule) => rule.mute = true,
+                None => self.project_rules.push(ProjectRule {
+                    project: name.to_string(),
+                    mute: true,
+                    ..Default::default()
+                }),
+            }
+        }
+        let mut rules: Vec<ProjectRule> = Vec::new();
+        for rule in self.project_rules.drain(..).filter_map(ProjectRule::normalized) {
+            match rules
+                .iter_mut()
+                .find(|r| r.project.eq_ignore_ascii_case(&rule.project))
+            {
+                Some(existing) => existing.merge(rule),
+                None => rules.push(rule),
+            }
+        }
+        self.project_rules = rules;
         self
     }
 
@@ -158,6 +252,32 @@ impl Config {
         self.muted_projects
             .iter()
             .any(|p| p.eq_ignore_ascii_case(project))
+            || self
+                .project_rule(project)
+                .is_some_and(|rule| rule.mute)
+    }
+
+    /// The first rule matching `project`, case-insensitively.
+    pub fn project_rule(&self, project: &str) -> Option<&ProjectRule> {
+        self.project_rules
+            .iter()
+            .find(|r| r.project.eq_ignore_ascii_case(project.trim()))
+    }
+
+    /// Config with this project's overrides applied. Only per-notice values are
+    /// merged; window layout, theme and locale stay global.
+    pub fn for_project(&self, project: &str) -> Config {
+        let Some(rule) = self.project_rule(project) else {
+            return self.clone();
+        };
+        let mut merged = self.clone();
+        if let Some(ttl) = rule.info_ttl_ms {
+            merged.info_ttl_ms = ttl;
+        }
+        if let Some(sound) = rule.sound {
+            merged.sound = sound;
+        }
+        merged
     }
 
     /// True when `now_minutes` (minutes since local midnight) is inside the
@@ -246,6 +366,56 @@ mod tests {
         c.muted_projects.push("Yidesk".into());
         assert!(c.is_muted("yidesk"));
         assert!(!c.is_muted("other"));
+    }
+
+    #[test]
+    fn legacy_mutes_migrate_into_project_rules() {
+        let c = serde_json::from_str::<Config>(r#"{"muted_projects":["Yidesk"]}"#)
+            .unwrap()
+            .normalized();
+        assert!(c.muted_projects.is_empty(), "legacy list is folded in");
+        let rule = c.project_rule("yidesk").expect("migrated rule");
+        assert!(rule.mute);
+        assert!(c.is_muted("YIDESK"));
+        assert!(!c.is_muted("other"));
+    }
+
+    #[test]
+    fn project_rules_override_ttl_and_sound() {
+        let c = serde_json::from_str::<Config>(
+            r#"{"project_rules":[{"project":"jkx","info_ttl_ms":12000,"sound":false}]}"#,
+        )
+        .unwrap()
+        .normalized();
+        let merged = c.for_project("JKX");
+        assert_eq!(merged.info_ttl_ms, 12000);
+        assert!(!merged.sound);
+        // Other projects keep the global values.
+        let other = c.for_project("other");
+        assert_eq!(other.info_ttl_ms, c.info_ttl_ms);
+        assert!(other.sound);
+    }
+
+    #[test]
+    fn project_rules_are_deduped_merged_and_clamped() {
+        let c = serde_json::from_str::<Config>(
+            r#"{"project_rules":[
+                {"project":" a ","info_ttl_ms":1},
+                {"project":"A","mute":true},
+                {"project":"","mute":true},
+                {"project":"b","webhook_route":"bogus","webhook_kind":"x"}
+            ]}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(c.project_rules.len(), 2);
+        let a = c.project_rule("a").unwrap();
+        assert_eq!(a.project, "a");
+        assert_eq!(a.info_ttl_ms, Some(2000), "clamped to the UI range");
+        assert!(a.mute, "duplicate rules are merged");
+        let b = c.project_rule("b").unwrap();
+        assert_eq!(b.webhook_route, "default");
+        assert_eq!(b.webhook_kind, "feishu");
     }
 
     #[test]

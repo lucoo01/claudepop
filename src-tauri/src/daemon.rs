@@ -44,7 +44,7 @@ pub struct Action {
     pub label: String,
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -147,7 +147,8 @@ pub struct Pending(pub Mutex<Vec<(String, CardView)>>);
 /// Handle one notice end to end. No reply is produced: the hook has already
 /// exited by the time a card is rendered (see `pipe::serve`).
 pub fn handle_notice(app: &AppHandle, notice: Notice) {
-    let config = Config::load();
+    // Per-project overrides (TTL, sound) are merged before the card is built.
+    let config = Config::load().for_project(&notice.project);
     let lang = Lang::from_config(&config);
     let env = build_env(&config, &notice);
     let decision = rules::decide(&notice, &env);
@@ -250,15 +251,14 @@ fn forward_webhooks(config: &Config, card: &CardView) {
     if card.id.starts_with("demo-") {
         return;
     }
-    webhook::forward(
-        config,
-        &webhook::Summary {
-            project: card.project.clone(),
-            cwd: card.cwd.clone(),
-            title: card.title.clone(),
-            body: card.body.clone(),
-        },
-    );
+    let summary = webhook::Summary {
+        project: card.project.clone(),
+        cwd: card.cwd.clone(),
+        title: card.title.clone(),
+        body: card.body.clone(),
+    };
+    let targets = webhook::targets_for(config, config.project_rule(&card.project));
+    webhook::forward_to(targets, &summary);
 }
 
 /// Deliver a card to a surface that is known to be ready.
@@ -296,6 +296,9 @@ fn show(app: &AppHandle, surface: windows::Surface, card: CardView) {
 
 /// Lay out the surface and push one card to it. Assumes the webview is ready.
 fn emit_card(app: &AppHandle, surface: windows::Surface, card: CardView) {
+    // The single choke point for cards the user actually gets: live shows and
+    // backlog replays reach it, in-place replacements do not.
+    crate::history::record(surface_label(surface), &card);
     match surface {
         windows::Surface::Panel => {
             // Size only: the frontend reports the final geometry once it has

@@ -38,6 +38,8 @@ Claudepop keeps a small daemon running, receives events from Claude Code hooks, 
 - **Yours to place.** Any corner, top / bottom centre, or drag the panel anywhere. Opacity and text size are adjustable.
 - **Never steals focus.** Both windows are non-activating, and notifications are reminders only: clicking one never opens, closes or rearranges your editor windows.
 - **Syncs where you are.** Optional Feishu / WeCom group-bot webhooks mirror every shown notification into a chat.
+- **A searchable history.** Every card you were shown is kept locally (last 500), searchable and clearable from Settings.
+- **Project rules.** Per-project overrides for mute, duration, sound and which bot receives the notification.
 - **Bilingual UI** (Chinese / English), light / dark / system themes, and built-in update checks.
 - **Tiny footprint.** About 26 MB resident when idle; WebViews are created on the first notice and can be reclaimed after idle.
 
@@ -52,7 +54,7 @@ iwr https://raw.githubusercontent.com/lucoo01/claudepop/master/install.ps1 -OutF
 powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 ```
 
-The script downloads the latest release, installs it to `%LOCALAPPDATA%\Programs\Claudepop`, wires the Claude Code hooks, registers autostart and starts the daemon. Useful flags: `-Version v0.4.0` pins a release, `-NoAutostart` skips the startup entry.
+The script downloads the latest release, installs it to `%LOCALAPPDATA%\Programs\Claudepop`, wires the Claude Code hooks, registers autostart and starts the daemon. Useful flags: `-Version v0.5.0` pins a release, `-NoAutostart` skips the startup entry.
 
 macOS (Terminal):
 
@@ -60,7 +62,7 @@ macOS (Terminal):
 curl -fsSL https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh | bash
 ```
 
-The script downloads the latest release (one binary for Apple Silicon and Intel), installs it to `~/.local/bin/claudepop`, wires the hooks, registers a LaunchAgent and starts the daemon. Useful flags: `--version v0.4.0` pins a release, `--no-autostart` skips the startup entry.
+The script downloads the latest release (one binary for Apple Silicon and Intel), installs it to `~/.local/bin/claudepop`, wires the hooks, registers a LaunchAgent and starts the daemon. Useful flags: `--version v0.5.0` pins a release, `--no-autostart` skips the startup entry.
 
 **Restart your Claude Code session afterwards** - hooks are loaded per session.
 

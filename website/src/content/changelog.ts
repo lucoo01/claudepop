@@ -5,6 +5,19 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.5.0",
+      date: "2026-12-23",
+      title: "通知历史与项目规则",
+      body: "错过的通知可以回查，每个项目也能有自己的通知规则。",
+      bullets: [
+        "设置新增「历史」：最近 500 条通知，可搜索、展开正文、一键清空。",
+        "项目规则：按项目名覆盖静音、停留时长、提示音和同步目标（默认 / 不发送 / 仅飞书 / 仅企业微信 / 自定义 URL）。",
+        "旧的「静音项目」会自动迁移成项目规则，无需重新配置。",
+      ],
+      href: `${REPO}/releases/tag/v0.5.0`,
+      compare: `${REPO}/compare/v0.4.0...v0.5.0`,
+    },
+    {
       version: "v0.4.0",
       date: "2026-12-23",
       title: "支持 macOS",
@@ -157,6 +170,19 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.5.0",
+      date: "2026-12-23",
+      title: "Notification history and project rules",
+      body: "Look back at notifications you missed, and give each project its own notification rules.",
+      bullets: [
+        "New History tab in Settings: the last 500 notifications, searchable, expandable and clearable.",
+        "Project rules: override mute, duration, sound and sync target per project (default / off / Feishu only / WeCom only / custom URL).",
+        "Existing muted projects migrate into project rules automatically.",
+      ],
+      href: `${REPO}/releases/tag/v0.5.0`,
+      compare: `${REPO}/compare/v0.4.0...v0.5.0`,
+    },
     {
       version: "v0.4.0",
       date: "2026-12-23",

@@ -101,11 +101,15 @@ if ($Uninstall) {
     Get-Process -Name 'claudepop' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     # The binary must not be deleted while a process still holds it.
     Start-Sleep -Milliseconds 500
+    $shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Claudepop.lnk'
+    if (Test-Path $shortcut) {
+        Remove-Item -Path $shortcut -Force -ErrorAction SilentlyContinue
+    }
     if (Test-Path $installDir) {
         Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    Write-Host "已移除 hooks、开机自启与安装目录。" -ForegroundColor Yellow
+    Write-Host "已移除 hooks、开机自启、桌面快捷方式与安装目录。" -ForegroundColor Yellow
     Write-Host "用户配置保留在 $env:APPDATA\claudepop（如需彻底清理请手动删除）。"
     exit 0
 }
@@ -146,6 +150,19 @@ if (-not $NoAutostart) {
     # Quoted because the path may contain spaces.
     Set-ItemProperty -Path $runKey -Name 'Claudepop' -Value "`"$installedExe`""
     Write-Host "已注册开机自启（HKCU Run）。" -ForegroundColor Cyan
+}
+
+$desktop = [Environment]::GetFolderPath('Desktop')
+if ($desktop) {
+    $shortcut = Join-Path $desktop 'Claudepop.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut($shortcut)
+    $lnk.TargetPath = $installedExe
+    $lnk.Arguments = '--settings'
+    $lnk.WorkingDirectory = $installDir
+    $lnk.IconLocation = "$installedExe,0"
+    $lnk.Save()
+    Write-Host "已创建桌面快捷方式：$shortcut" -ForegroundColor Cyan
 }
 
 if (-not (Get-Process -Name 'claudepop' -ErrorAction SilentlyContinue)) {

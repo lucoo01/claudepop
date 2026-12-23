@@ -9,6 +9,7 @@ mod autostart;
 mod config;
 mod daemon;
 mod enrich;
+mod history;
 mod hook_mode;
 mod i18n;
 mod install;
@@ -250,6 +251,8 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
             daemon::panel_drag_end,
             daemon::get_config,
             daemon::save_config,
+            history::get_history,
+            history::clear_history,
             daemon::flush_pending,
             daemon::frontend_ready,
             daemon::get_ui,

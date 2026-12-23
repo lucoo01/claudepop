@@ -1,6 +1,6 @@
 /** Card shape emitted by the Rust daemon. Keep in sync with daemon.rs::CardView. */
 export interface Action {
-  id: "focus" | "dismiss" | string;
+  id: string;
   label: string;
 }
 
@@ -15,7 +15,6 @@ export interface CardView {
   cwd: string;
   ttl_ms: number;
   actions: Action[];
-  click_action: string;
 }
 
 /** Element helper that never returns null, so callers stay linear. */

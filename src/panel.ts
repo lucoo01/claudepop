@@ -43,8 +43,6 @@ let dragPointer: number | null = null;
 let dragStart = { x: 0, y: 0 };
 let dragActive = false;
 let dragMoveQueued = false;
-/** Timestamp of the last drag end, used to swallow the trailing card click. */
-let lastDragEnd = 0;
 
 function endDrag(ev: PointerEvent): void {
   if (ev.pointerId !== dragPointer) return;
@@ -55,7 +53,6 @@ function endDrag(ev: PointerEvent): void {
   if (!dragActive) return;
   dragActive = false;
   stack.classList.remove("dragging");
-  lastDragEnd = Date.now();
   void invoke("panel_drag_end").catch(() => {});
 }
 
@@ -127,8 +124,7 @@ function buildCard(card: CardView): HTMLElement {
   const node = el("div", "card");
   node.dataset.urgency = card.urgency;
   node.dataset.id = card.id;
-  node.tabIndex = 0;
-  node.setAttribute("role", "button");
+  node.setAttribute("role", "group");
   node.setAttribute("aria-label", cardAriaLabel(card));
 
   const head = el("div", "card-head");
@@ -155,37 +151,7 @@ function buildCard(card: CardView): HTMLElement {
 
   node.append(head, close, title, body, foot);
 
-  const open = () => void openProject(card);
-  node.addEventListener("click", () => {
-    // The pointerup that finishes a drag also fires a click on the card.
-    if (Date.now() - lastDragEnd < 300) return;
-    open();
-  });
-  node.addEventListener("keydown", (ev) => {
-    // Let the close button, toggle and links handle their own keys.
-    if ((ev.target as HTMLElement).closest("button, a")) return;
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      open();
-    } else if (ev.key === "Escape") {
-      void dismiss(card.id);
-    }
-  });
-
   return node;
-}
-
-async function openProject(card: CardView): Promise<void> {
-  try {
-    if (card.click_action === "settings") {
-      await invoke("open_settings");
-    } else {
-      await invoke<boolean>("focus_project", { cwd: card.cwd });
-    }
-  } catch (e) {
-    console.error("card click failed", e);
-  }
-  await dismiss(card.id);
 }
 
 async function dismiss(id: string): Promise<void> {

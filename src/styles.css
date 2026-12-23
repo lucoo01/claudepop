@@ -152,7 +152,6 @@ body {
   padding: 13px 14px 12px 17px;
   /* Zero gap between cards: no click dead zones. */
   border-bottom: 1px solid var(--divider);
-  cursor: pointer;
   transition: background-color 120ms ease;
 }
 

@@ -5,6 +5,18 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.3.1",
+      date: "2026-12-23",
+      title: "弹窗只提醒，不再跳转",
+      body: "点击通知不会再打开或切换编辑器窗口，弹窗回归纯粹的提醒。",
+      bullets: [
+        "角落卡片不再可点击；居中的操作卡只保留「忽略」按钮。",
+        "修复跳转有时会关掉当前 VSCode 窗口、重新打开另一个项目的问题。",
+      ],
+      href: `${REPO}/releases/tag/v0.3.1`,
+      compare: `${REPO}/compare/v0.3.0...v0.3.1`,
+    },
+    {
       version: "v0.3.0",
       date: "2026-12-21",
       title: "通知同步到飞书 / 企业微信",
@@ -121,6 +133,18 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.3.1",
+      date: "2026-12-23",
+      title: "Popups only notify, no more jumping",
+      body: "Clicking a notification no longer opens or switches editor windows; popups are pure reminders again.",
+      bullets: [
+        "Corner cards are no longer clickable; the centred action card keeps only a Dismiss button.",
+        "Fixed the jump that could close your current VSCode window and reopen a different project.",
+      ],
+      href: `${REPO}/releases/tag/v0.3.1`,
+      compare: `${REPO}/compare/v0.3.0...v0.3.1`,
+    },
     {
       version: "v0.3.0",
       date: "2026-12-21",

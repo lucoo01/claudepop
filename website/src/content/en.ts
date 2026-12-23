@@ -30,7 +30,7 @@ export const en: Dictionary = {
       "Claudepop moves Claude Code notifications out of the terminal and onto your desktop — a quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
     primaryCta: "Install in one line",
     secondaryCta: "View source on GitHub",
-    meta: "v0.3.0 · Tested on Windows 11 · MIT · ~26 MB resident",
+    meta: "v0.3.1 · Tested on Windows 11 · MIT · ~26 MB resident",
     platform:
       "Tested on Windows 11. Windows 10 needs WebView2 and is untested. macOS / Linux are not implemented yet.",
     scroll: "See how it works",
@@ -278,7 +278,7 @@ export const en: Dictionary = {
         title: "System",
         rows: [
           { label: "Launch at login", hint: "On", on: true },
-          { label: "Version", hint: "v0.3.0", on: true },
+          { label: "Version", hint: "v0.3.1", on: true },
         ],
       },
     ],
@@ -305,7 +305,7 @@ export const en: Dictionary = {
     copied: "Copied",
     copyFailed: "Copy failed — select the command manually",
     note: "The script removes old claude-notify entries so one event doesn't fire twice.",
-    pin: "Pin a version: append -Version v0.3.0 to the second command.",
+    pin: "Pin a version: append -Version v0.3.1 to the second command.",
     directLabel: "Only want the exe?",
     direct: "Download claudepop.exe",
     directNote: "This does not write hooks.",

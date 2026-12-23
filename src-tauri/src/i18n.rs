@@ -21,7 +21,6 @@ pub struct Strings {
     pub title_subtask_done: &'static str,
     pub title_done: &'static str,
 
-    pub action_focus: &'static str,
     pub action_dismiss: &'static str,
 
     pub tray_settings: &'static str,
@@ -56,7 +55,6 @@ static ZH: Strings = Strings {
     title_subtask_done: "子任务完成",
     title_done: "回复完成",
 
-    action_focus: "前往处理",
     action_dismiss: "忽略",
 
     tray_settings: "设置…",
@@ -91,7 +89,6 @@ static EN: Strings = Strings {
     title_subtask_done: "Subtask finished",
     title_done: "Reply finished",
 
-    action_focus: "Go to session",
     action_dismiss: "Dismiss",
 
     tray_settings: "Settings…",

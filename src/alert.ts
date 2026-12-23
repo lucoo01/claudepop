@@ -87,21 +87,9 @@ function build(card: CardView): HTMLElement {
 
   const actions = el("div", "actions");
   for (const a of card.actions) {
-    const btn = el("button", a.id === "focus" ? "btn primary" : "btn", a.label);
-    btn.addEventListener("click", async () => {
-      if (a.id === "focus") {
-        try {
-          if (card.click_action === "settings") {
-            await invoke("open_settings");
-          } else {
-            await invoke<boolean>("focus_project", { cwd: card.cwd });
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }
-      await dismissCard(cardId);
-    });
+    const btn = el("button", "btn", a.label);
+    // Reminders only: a popup never navigates or moves focus elsewhere.
+    btn.addEventListener("click", () => void dismissCard(cardId));
     actions.appendChild(btn);
   }
 

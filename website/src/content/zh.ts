@@ -30,7 +30,7 @@ export const zh: Dictionary = {
       "把通知从终端搬到桌面。完成时角落里轻轻一瞥，需要授权时正中拦下——位置、时长、打扰规则，全由你决定。",
     primaryCta: "一键安装",
     secondaryCta: "在 GitHub 看源码",
-    meta: "v0.3.0 · Windows 11 已实测 · MIT · 常驻内存约 26 MB",
+    meta: "v0.3.1 · Windows 11 已实测 · MIT · 常驻内存约 26 MB",
     platform:
       "Windows 11 已实测；Windows 10 需 WebView2，未实测；macOS / Linux 尚未实现。",
     scroll: "向下看它怎么工作",
@@ -278,7 +278,7 @@ export const zh: Dictionary = {
         title: "系统",
         rows: [
           { label: "开机自启", hint: "开", on: true },
-          { label: "版本", hint: "v0.3.0", on: true },
+          { label: "版本", hint: "v0.3.1", on: true },
         ],
       },
     ],
@@ -305,7 +305,7 @@ export const zh: Dictionary = {
     copied: "已复制",
     copyFailed: "复制失败，请手动选择",
     note: "脚本会移除旧的 claude-notify 条目，避免一次事件弹两次。",
-    pin: "指定版本：在第二条命令末尾加 -Version v0.3.0。",
+    pin: "指定版本：在第二条命令末尾加 -Version v0.3.1。",
     directLabel: "只想下载 exe？",
     direct: "下载 claudepop.exe",
     directNote: "不会自动写入 hooks。",

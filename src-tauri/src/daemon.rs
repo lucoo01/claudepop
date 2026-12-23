@@ -36,8 +36,6 @@ pub struct CardView {
     pub cwd: String,
     pub ttl_ms: u64,
     pub actions: Vec<Action>,
-    /// What clicking the card does: `focus` (default) or `settings`.
-    pub click_action: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,24 +71,12 @@ fn build_env(config: &Config, notice: &Notice) -> Env {
 
 fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView {
     let strings = i18n::strings(lang);
-    let actions = match card.urgency {
-        Urgency::Action => vec![
-            Action {
-                id: "focus".to_string(),
-                label: strings.action_focus.to_string(),
-            },
-            Action {
-                id: "dismiss".to_string(),
-                label: strings.action_dismiss.to_string(),
-            },
-        ],
-        // Corner info cards are clickable as a whole and ignore actions. When
-        // an info card is centred, this gives it a visible dismiss button.
-        Urgency::Info => vec![Action {
-            id: "dismiss".to_string(),
-            label: strings.action_dismiss.to_string(),
-        }],
-    };
+    // Notifications are reminders only: no button navigates anywhere, so a
+    // card can never steal focus or rearrange the user's editor windows.
+    let actions = vec![Action {
+        id: "dismiss".to_string(),
+        label: strings.action_dismiss.to_string(),
+    }];
     let ttl_ms = match card.urgency {
         Urgency::Info => config.info_ttl_ms,
         // Action cards stay until the user acts. The centred alert already
@@ -108,7 +94,6 @@ fn to_view(notice: &Notice, card: Card, config: &Config, lang: Lang) -> CardView
         cwd: notice.cwd.clone(),
         ttl_ms,
         actions,
-        click_action: "focus".to_string(),
     }
 }
 
@@ -144,7 +129,6 @@ pub fn show_update_available(app: &AppHandle, info: &crate::update::UpdateInfo) 
             id: "dismiss".to_string(),
             label: s.action_dismiss.to_string(),
         }],
-        click_action: "settings".to_string(),
     };
     show(app, windows::Surface::Panel, card);
     true

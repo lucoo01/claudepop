@@ -81,6 +81,7 @@ find_local_build() {
   return 0
 }
 
+# Sets `source_exe`; never called in a subshell: the cleanup trap must outlive it.
 download() {
   local url
   if [ "$version" = 'latest' ]; then
@@ -94,7 +95,7 @@ download() {
   echo "下载：$url"
   curl -fSL --retry 3 -o "$workdir/$ASSET" "$url" || fail "下载失败：$url"
   tar -xzf "$workdir/$ASSET" -C "$workdir" claudepop || fail "解压失败：$ASSET"
-  echo "$workdir/claudepop"
+  source_exe="$workdir/claudepop"
 }
 
 source_exe="$given_exe"
@@ -102,7 +103,7 @@ if [ -z "$source_exe" ]; then
   source_exe="$(find_local_build)"
 fi
 if [ -z "$source_exe" ]; then
-  source_exe="$(download)"
+  download
 fi
 [ -f "$source_exe" ] || fail "找不到可执行文件：$source_exe"
 echo "源可执行文件：$source_exe"

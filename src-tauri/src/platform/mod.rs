@@ -11,8 +11,6 @@ pub trait Platform: Send + Sync {
     fn focus_assist(&self) -> bool;
     /// Seconds since the last user input.
     fn idle_secs(&self) -> u64;
-    /// Bring the editor for `cwd` to the front.
-    fn focus_project(&self, cwd: &str) -> bool;
     /// Whether `cwd`'s editor window is currently foreground.
     fn is_project_foreground(&self, cwd: &str) -> bool;
     /// Minutes since local midnight, when the platform can tell.
@@ -58,9 +56,6 @@ mod other {
         }
         fn idle_secs(&self) -> u64 {
             u64::MAX / 2
-        }
-        fn focus_project(&self, _cwd: &str) -> bool {
-            false
         }
         fn is_project_foreground(&self, _cwd: &str) -> bool {
             false

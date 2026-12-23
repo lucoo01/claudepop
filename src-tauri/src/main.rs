@@ -227,7 +227,6 @@ fn base_builder() -> tauri::Builder<tauri::Wry> {
             daemon::panel_drag_begin,
             daemon::panel_drag_update,
             daemon::panel_drag_end,
-            daemon::focus_project,
             daemon::get_config,
             daemon::save_config,
             daemon::flush_pending,

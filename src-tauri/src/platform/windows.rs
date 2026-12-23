@@ -33,17 +33,9 @@ extern "system" {
     fn GetLastInputInfo(info: *mut LastInputInfo) -> i32;
     fn GetForegroundWindow() -> *mut c_void;
     fn GetWindowThreadProcessId(hwnd: *mut c_void, pid: *mut u32) -> u32;
-    fn IsWindowVisible(hwnd: *mut c_void) -> i32;
     fn GetWindowTextW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
     fn GetWindowRect(hwnd: *mut c_void, rect: *mut Rect) -> i32;
     fn GetSystemMetrics(index: i32) -> i32;
-    fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
-    fn ShowWindow(hwnd: *mut c_void, cmd: i32) -> i32;
-    fn IsIconic(hwnd: *mut c_void) -> i32;
-    fn EnumWindows(
-        cb: extern "system" fn(*mut c_void, isize) -> i32,
-        lparam: isize,
-    ) -> i32;
     fn GetClassNameW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
     fn MessageBeep(utype: u32) -> i32;
 }
@@ -81,7 +73,6 @@ struct Rect {
 
 const SM_CXSCREEN: i32 = 0;
 const SM_CYSCREEN: i32 = 1;
-const SW_RESTORE: i32 = 9;
 
 fn query_notification_state() -> i32 {
     let mut state: i32 = QUNS_ACCEPTS_NOTIFICATIONS;
@@ -165,27 +156,6 @@ impl Platform for WindowsPlatform {
             || lower_title.contains("visual studio code")
                 && lower_title.contains(&want.to_lowercase())
     }
-
-    fn focus_project(&self, cwd: &str) -> bool {
-        if cwd.is_empty() {
-            return false;
-        }
-        // Prefer an existing window for this project: launching `code -r` for a
-        // window that is already open would spawn a slow hand-off and can steal
-        // focus from a window the user moved away from deliberately.
-        if let Some(hwnd) = find_vscode_window(cwd) {
-            unsafe {
-                if IsIconic(hwnd) != 0 {
-                    ShowWindow(hwnd, SW_RESTORE);
-                }
-                if SetForegroundWindow(hwnd) != 0 {
-                    return true;
-                }
-            }
-        }
-        // Fall back to asking the CLI to open it.
-        launch_code(cwd)
-    }
 }
 
 fn project_leaf(cwd: &str) -> &str {
@@ -228,73 +198,6 @@ fn foreground_window_text() -> Option<(String, String)> {
         GetClassNameW(hwnd, class_buf.as_mut_ptr(), class_buf.len() as i32);
     }
     Some((wide_to_string(&title_buf), wide_to_string(&class_buf)))
-}
-
-/// Callback context for `EnumWindows`. Windows requires a plain fn pointer, so
-/// the search key travels through the `lparam` scratch slot.
-struct SearchKey<'a> {
-    needle: &'a str,
-    found: *mut c_void,
-}
-
-extern "system" fn enum_proc(hwnd: *mut c_void, lparam: isize) -> i32 {
-    // SAFETY: lparam is the &mut SearchKey we passed in the same call.
-    let key = unsafe { &mut *(lparam as *mut SearchKey) };
-    if unsafe { IsWindowVisible(hwnd) } == 0 {
-        return 1; // continue
-    }
-    let mut class_buf = [0u16; 256];
-    unsafe {
-        GetClassNameW(hwnd, class_buf.as_mut_ptr(), class_buf.len() as i32);
-    }
-    let class = wide_to_string(&class_buf);
-    if !class.starts_with("Chrome_WidgetWin_1") {
-        return 1;
-    }
-    let mut title_buf = [0u16; 512];
-    unsafe {
-        GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32);
-    }
-    let title = wide_to_string(&title_buf).to_lowercase();
-    if title.contains(key.needle) {
-        key.found = hwnd;
-        return 0; // stop
-    }
-    1
-}
-
-fn find_vscode_window(cwd: &str) -> Option<*mut c_void> {
-    let leaf = project_leaf(cwd).to_lowercase();
-    if leaf.is_empty() {
-        return None;
-    }
-    let mut key = SearchKey {
-        needle: &leaf,
-        found: std::ptr::null_mut(),
-    };
-    // SAFETY: the callback only touches memory reachable from `key`, which
-    // outlives this call because EnumWindows is synchronous.
-    unsafe {
-        EnumWindows(enum_proc, &mut key as *mut SearchKey as isize);
-    }
-    if key.found.is_null() {
-        None
-    } else {
-        Some(key.found)
-    }
-}
-
-/// Launch `code -r <cwd>` without a console window.
-fn launch_code(cwd: &str) -> bool {
-    let mut cmd = std::process::Command::new("cmd");
-    cmd.args(["/C", "code", "-r", cwd]);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    cmd.spawn().is_ok()
 }
 
 /// The primary screen size, used to sanity-check fullscreen detection if needed.

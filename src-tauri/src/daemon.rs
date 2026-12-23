@@ -488,20 +488,6 @@ pub fn dismiss(app: AppHandle, id: String, surface: String) -> bool {
     true
 }
 
-/// Bring the editor for a card's directory to the front.
-#[tauri::command]
-pub fn focus_project(app: AppHandle, cwd: String) -> bool {
-    let ok = platform::current().focus_project(&cwd);
-    if !ok {
-        eprintln!("claudepop: could not focus {cwd}");
-    }
-    // The user asked for this window, so it may take focus now.
-    if let Some(w) = app.get_webview_window("panel") {
-        let _ = w.set_focusable(true);
-    }
-    ok
-}
-
 #[tauri::command]
 pub fn get_config() -> Config {
     Config::load()

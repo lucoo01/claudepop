@@ -199,7 +199,19 @@ export const zh: Dictionary = {
         visual: "position",
       },
       {
-        kicker: "07 / 更新",
+        kicker: "07 / 历史",
+        title: "错过的，都找得回来",
+        body: "离开一会儿也不怕。显示过的通知都留在本机，最近 500 条，按标题、正文或项目搜索，随时回看 Claude 刚才说了什么；不想要了一键清空。",
+        visual: "history",
+      },
+      {
+        kicker: "08 / 按项目",
+        title: "每个项目，一套规则",
+        body: "吵的项目静音，重要的项目留久一点、响一声，或者把它的通知单独发到某个飞书 / 企业微信群。按项目名匹配，留空的项沿用全局设置。",
+        visual: "project",
+      },
+      {
+        kicker: "09 / 更新",
         title: "自动检查，一键更新",
         body: "默认每 24 小时检查一次 GitHub Releases，发现新版本在角落提醒；设置里点一下就能下载、替换并重启，不用手动重装。Windows 上如此；macOS 只提醒新版本，重新运行安装命令即可升级。",
         visual: "update",

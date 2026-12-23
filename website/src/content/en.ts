@@ -199,7 +199,19 @@ export const en: Dictionary = {
         visual: "position",
       },
       {
-        kicker: "07 / Updates",
+        kicker: "07 / History",
+        title: "Catch up on what you missed",
+        body: "Step away without losing anything. Every card you were shown stays on this machine — the last 500 — searchable by title, body or project, and clearable in one click.",
+        visual: "history",
+      },
+      {
+        kicker: "08 / Per project",
+        title: "One set of rules per project",
+        body: "Mute the noisy ones. Keep the important ones on screen longer, play a sound, or send only their notifications to a specific Feishu / WeCom group. Matched by project name; anything left blank follows the global setting.",
+        visual: "project",
+      },
+      {
+        kicker: "09 / Updates",
         title: "Auto-checked, one-click update",
         body: "Checks GitHub Releases every 24 hours by default and flags new versions in the corner. One click in Settings downloads, replaces and restarts — no manual reinstall. On macOS the new version is announced and you rerun the install command.",
         visual: "update",

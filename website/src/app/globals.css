@@ -1233,6 +1233,10 @@ svg {
 .feature-position {
   grid-column: span 6;
 }
+.feature-history,
+.feature-project {
+  grid-column: span 6;
+}
 .feature-update {
   grid-column: span 12;
 }
@@ -1618,6 +1622,91 @@ svg {
   color: #fff;
   font-size: 11px;
   font-weight: 600;
+}
+
+.fv-history,
+.fv-project {
+  display: flex;
+  width: min(300px, 100%);
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fv-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  border-radius: 8px;
+  background: rgba(249, 115, 22, 0.06);
+  color: var(--fg-faint);
+  font-size: 10px;
+}
+
+.fv-search i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--fg-faint);
+  border-radius: 50%;
+}
+
+.fv-entry,
+.fv-prow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.fv-entry time {
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.fv-entry .fv-chip,
+.fv-prow .fv-chip {
+  align-self: auto;
+  flex: none;
+}
+
+.fv-entry em {
+  overflow: hidden;
+  color: var(--fg-dim);
+  font-size: 10px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fv-entry em.is-action {
+  color: var(--action);
+}
+
+.fv-tag {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--fg-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.fv-tag + .fv-tag {
+  margin-left: 0;
+}
+
+.fv-tag.is-muted {
+  border-color: rgba(249, 115, 22, 0.35);
+  background: rgba(249, 115, 22, 0.08);
+  color: #fdba74;
 }
 
 /* ---------- how it works ---------- */
@@ -2653,7 +2742,9 @@ svg {
   .feature-markdown,
   .feature-rules,
   .feature-sessions,
-  .feature-position {
+  .feature-position,
+  .feature-history,
+  .feature-project {
     grid-column: span 6;
   }
 
@@ -2776,7 +2867,9 @@ svg {
   .feature-markdown,
   .feature-rules,
   .feature-sessions,
-  .feature-position {
+  .feature-position,
+  .feature-history,
+  .feature-project {
     grid-column: span 12;
   }
 

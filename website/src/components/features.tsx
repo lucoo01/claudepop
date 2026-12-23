@@ -106,6 +106,53 @@ function Visual({ type }: { type: FeatureVisual }) {
         </div>
       );
 
+    case "history":
+      return (
+        <div className="fv fv-history" aria-hidden="true">
+          <span className="fv-search">
+            <i />
+            Search title, body or project
+          </span>
+          {[
+            { time: "14:02", project: "claudepop", label: "Refactor complete", action: false },
+            { time: "13:47", project: "api", label: "Permission needed", action: true },
+            { time: "11:20", project: "docs", label: "Tests passed", action: false },
+          ].map((row) => (
+            <span className="fv-entry" key={row.time}>
+              <time>{row.time}</time>
+              <b className="fv-chip">{row.project}</b>
+              <em className={row.action ? "is-action" : undefined}>
+                {row.label}
+              </em>
+            </span>
+          ))}
+        </div>
+      );
+
+    case "project":
+      return (
+        <div className="fv fv-project" aria-hidden="true">
+          {[
+            { project: "claudepop", tags: ["6 s", "Feishu"] },
+            { project: "docs", tags: ["Muted"] },
+            { project: "api", tags: ["30 s", "WeCom"] },
+            { project: "web", tags: ["Default"] },
+          ].map((row) => (
+            <span className="fv-prow" key={row.project}>
+              <b className="fv-chip">{row.project}</b>
+              {row.tags.map((tag) => (
+                <i
+                  className={tag === "Muted" ? "fv-tag is-muted" : "fv-tag"}
+                  key={tag}
+                >
+                  {tag}
+                </i>
+              ))}
+            </span>
+          ))}
+        </div>
+      );
+
     case "update":
       return (
         <div className="fv fv-update" aria-hidden="true">

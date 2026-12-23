@@ -9,6 +9,8 @@ export type FeatureVisual =
   | "rules"
   | "sessions"
   | "position"
+  | "history"
+  | "project"
   | "update";
 
 export interface NavCopy {

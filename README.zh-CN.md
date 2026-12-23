@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 
 **装完请重启 Claude Code 会话** —— hooks 只对新会话加载。
 
-常用参数：`-Version v0.3.1` 指定版本，`-NoAutostart` 不注册开机自启。
+常用参数：`-Version v0.3.2` 指定版本，`-NoAutostart` 不注册开机自启。
 
 ### 手动安装
 

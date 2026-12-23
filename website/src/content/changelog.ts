@@ -5,6 +5,17 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.3.2",
+      date: "2026-12-23",
+      title: "左键托盘图标直接打开设置",
+      body: "任务栏图标左键点开设置窗口，右键才是菜单。",
+      bullets: [
+        "托盘图标：左键单击打开设置（已打开则聚焦到前面），右键弹出菜单。",
+      ],
+      href: `${REPO}/releases/tag/v0.3.2`,
+      compare: `${REPO}/compare/v0.3.1...v0.3.2`,
+    },
+    {
       version: "v0.3.1",
       date: "2026-12-23",
       title: "弹窗只提醒，不再跳转",
@@ -133,6 +144,17 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.3.2",
+      date: "2026-12-23",
+      title: "Left-click the tray icon to open Settings",
+      body: "The taskbar icon opens the settings window on left click; the menu moved to right click.",
+      bullets: [
+        "Tray icon: left click opens Settings (or focuses it), right click shows the menu.",
+      ],
+      href: `${REPO}/releases/tag/v0.3.2`,
+      compare: `${REPO}/compare/v0.3.1...v0.3.2`,
+    },
     {
       version: "v0.3.1",
       date: "2026-12-23",

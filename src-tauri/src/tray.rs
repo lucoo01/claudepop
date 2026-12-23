@@ -1,7 +1,7 @@
 //! Tray icon and menu.
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::AppHandle;
 
 use crate::config::Config;
@@ -40,7 +40,18 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             ))
         })?)
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        // Left click opens Settings; the menu belongs to right click.
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let _ = crate::windows::open_settings(tray.app_handle());
+            }
+        })
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open_settings" => {
                 let _ = crate::windows::open_settings(app);

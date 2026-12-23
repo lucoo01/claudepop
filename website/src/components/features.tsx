@@ -109,9 +109,9 @@ function Visual({ type }: { type: FeatureVisual }) {
     case "update":
       return (
         <div className="fv fv-update" aria-hidden="true">
-          <span className="fv-version">v0.3.0</span>
+          <span className="fv-version">v0.3.1</span>
           <span className="fv-arrow">→</span>
-          <span className="fv-version is-new">v0.3.1</span>
+          <span className="fv-version is-new">v0.3.2</span>
           <span className="fv-update-btn">Update now</span>
         </div>
       );

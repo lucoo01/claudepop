@@ -54,7 +54,7 @@ The script downloads the latest release, installs it to `%LOCALAPPDATA%\Programs
 
 **Restart your Claude Code session afterwards** - hooks are loaded per session.
 
-Useful flags: `-Version v0.3.1` pins a release, `-NoAutostart` skips the startup entry.
+Useful flags: `-Version v0.3.2` pins a release, `-NoAutostart` skips the startup entry.
 
 ### Manual
 

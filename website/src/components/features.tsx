@@ -7,17 +7,31 @@ function Visual({ type }: { type: FeatureVisual }) {
       return (
         <div className="fv fv-cards" aria-hidden="true">
           <div className="fv-mini-card">
-            <span className="fv-dot" />
+            <span className="fv-mini-head">
+              <span className="fv-status-icon">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 12.5l4.2 4.2L19 7.5" />
+                </svg>
+              </span>
+              <span className="fv-chip">claudepop</span>
+            </span>
             <span className="fv-title">Refactor complete</span>
             <span className="fv-line w-80" />
             <span className="fv-line w-55" />
           </div>
           <div className="fv-mini-card is-action">
-            <span className="fv-dot is-action" />
+            <span className="fv-mini-head">
+              <span className="fv-status-icon">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 6.5v6.8" />
+                  <path d="M12 17.4h.01" />
+                </svg>
+              </span>
+              <span className="fv-chip">api-gateway</span>
+            </span>
             <span className="fv-title">Permission needed</span>
             <span className="fv-line w-70" />
             <span className="fv-actions">
-              <i />
               <i />
             </span>
           </div>
@@ -98,7 +112,11 @@ function Visual({ type }: { type: FeatureVisual }) {
             <span className="fv-corner bl" />
             <span className="fv-corner br is-active" />
             <span className="fv-mini-card is-corner">
-              <span className="fv-dot" />
+              <span className="fv-status-icon">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 12.5l4.2 4.2L19 7.5" />
+                </svg>
+              </span>
               <span className="fv-line w-70" />
               <span className="fv-line w-45" />
             </span>
@@ -158,7 +176,7 @@ function Visual({ type }: { type: FeatureVisual }) {
         <div className="fv fv-update" aria-hidden="true">
           <span className="fv-version">v0.4.0</span>
           <span className="fv-arrow">→</span>
-          <span className="fv-version is-new">v0.5.0</span>
+          <span className="fv-version is-new">v0.5.1</span>
           <span className="fv-update-btn">Update now</span>
         </div>
       );

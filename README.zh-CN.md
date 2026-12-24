@@ -32,7 +32,7 @@ Claudepop 常驻一个轻量守护进程，通过 Claude Code hooks 接收事件
 ## 功能
 
 - **两级紧急度。** 完成通知在角落面板堆叠；阻塞通知（权限确认、等待输入、选项确认）居中显示，直到你关掉。
-- **卡片可读。** 项目名胶囊 + 完整路径、对话标题、Markdown 正文，可展开 / 收起。
+- **卡片可读。** 状态图标、项目名胶囊 + 完整路径、对话标题、Markdown 正文，可展开 / 收起；表面带内描边与微渐变。
 - **多会话感知。** 按「会话 + 事件类型」去重，两个显示区域之间也不会重复。
 - **勿扰做得完整。** 尊重全屏应用、Windows 专注助手、勿扰时段、静音项目和全局暂停；被延后的通知会在条件解除后补发。
 - **位置随你。** 四角、上中 / 下中，或把面板拖到任意位置；不透明度和字号也能调。
@@ -54,7 +54,7 @@ iwr https://raw.githubusercontent.com/lucoo01/claudepop/master/install.ps1 -OutF
 powershell -ExecutionPolicy Bypass -File "$env:TEMP\claudepop-install.ps1"
 ```
 
-脚本会下载最新 Release，安装到 `%LOCALAPPDATA%\Programs\Claudepop`，写入 Claude Code hooks，注册开机自启并启动守护进程。常用参数：`-Version v0.5.0` 指定版本，`-NoAutostart` 不注册开机自启。
+脚本会下载最新 Release，安装到 `%LOCALAPPDATA%\Programs\Claudepop`，写入 Claude Code hooks，注册开机自启并启动守护进程。常用参数：`-Version v0.5.1` 指定版本，`-NoAutostart` 不注册开机自启。
 
 macOS（终端）：
 
@@ -62,7 +62,7 @@ macOS（终端）：
 curl -fsSL https://raw.githubusercontent.com/lucoo01/claudepop/master/install.sh | bash
 ```
 
-脚本会下载最新 Release（Apple Silicon 和 Intel 共用一个文件），安装到 `~/.local/bin/claudepop`，写入 hooks，注册 LaunchAgent 并启动守护进程。常用参数：`--version v0.5.0` 指定版本，`--no-autostart` 不注册开机自启。
+脚本会下载最新 Release（Apple Silicon 和 Intel 共用一个文件），安装到 `~/.local/bin/claudepop`，写入 hooks，注册 LaunchAgent 并启动守护进程。常用参数：`--version v0.5.1` 指定版本，`--no-autostart` 不注册开机自启。
 
 **装完请重启 Claude Code 会话** —— hooks 只对新会话加载。
 

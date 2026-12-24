@@ -12,8 +12,11 @@ import { listen } from "@tauri-apps/api/event";
 import {
   cardAriaLabel,
   createMarkdownBody,
+  footNote,
+  iconButton,
   pathLine,
   projectBadge,
+  statusChip,
 } from "./card";
 import { t } from "./i18n";
 import { CardView, el } from "./ipc";
@@ -128,13 +131,11 @@ function buildCard(card: CardView): HTMLElement {
   node.setAttribute("aria-label", cardAriaLabel(card));
 
   const head = el("div", "card-head");
-  head.appendChild(el("span", "dot"));
+  head.appendChild(statusChip());
   head.appendChild(projectBadge(card));
   head.appendChild(pathLine(card));
 
-  const close = el("button", "card-close", "✕");
-  close.title = t("close");
-  close.setAttribute("aria-label", t("closeAria"));
+  const close = iconButton("card-close", t("close"), t("closeAria"));
   close.addEventListener("click", (ev) => {
     ev.stopPropagation();
     void dismiss(card.id);
@@ -146,7 +147,8 @@ function buildCard(card: CardView): HTMLElement {
   const { body, toggle } = createMarkdownBody(card.body, syncGeometry);
 
   const foot = el("div", "card-foot");
-  foot.appendChild(el("span", "card-sub", card.subtitle));
+  const note = footNote(card);
+  if (note) foot.appendChild(el("span", "card-sub", note));
   foot.appendChild(toggle);
 
   node.append(head, close, title, body, foot);

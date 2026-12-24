@@ -36,6 +36,60 @@ export function cardAriaLabel(card: CardView): string {
   return t("cardAria", { title: card.title, body: meta });
 }
 
+/** Footer metadata. When there is nothing to report beyond the status, Rust
+ * repeats the title ("回复完成" under the title "回复完成"); drop that case.
+ * Any extra part (mode, agent) keeps the full text, since "Explore" alone
+ * would not say what it is. */
+export function footNote(card: CardView): string {
+  return card.subtitle === card.title ? "" : card.subtitle;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Inline stroke icon. Unlike a text glyph it stays crisp at every font scale
+ * and centred in its box. Each group is toggled by CSS through `i-<group>`. */
+function icon(groups: Record<string, string[]>): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [group, paths] of Object.entries(groups)) {
+    for (const d of paths) {
+      const path = document.createElementNS(SVG_NS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("class", `i-${group}`);
+      svg.appendChild(path);
+    }
+  }
+  return svg;
+}
+
+/** Leading status chip. The card's `data-urgency` picks the glyph: a check for
+ * completions, an exclamation mark for anything that waits on the user. */
+export function statusChip(): HTMLElement {
+  const chip = el("span", "card-status");
+  chip.appendChild(
+    icon({
+      info: ["M5 12.5l4.2 4.2L19 7.5"],
+      action: ["M12 6.5v6.8", "M12 17.4h.01"],
+    }),
+  );
+  return chip;
+}
+
+/** Icon-only close button; the text alternatives stay on the element. */
+export function iconButton(
+  className: string,
+  title: string,
+  ariaLabel: string,
+): HTMLButtonElement {
+  const button = el("button", className);
+  button.type = "button";
+  button.title = title;
+  button.setAttribute("aria-label", ariaLabel);
+  button.appendChild(icon({ close: ["M6 6l12 12", "M18 6L6 18"] }));
+  return button;
+}
+
 export function createMarkdownBody(
   text: string,
   onResize: () => void,
@@ -69,9 +123,13 @@ export function createMarkdownBody(
     requestAnimationFrame(onResize);
   });
 
-  // Only offer expand when the collapsed preview is actually truncating.
+  // Only offer the fade and the expand toggle when the collapsed preview is
+  // actually truncating. `is-clamped` is read together with `collapsed`, so it
+  // does not need to change when the user expands.
   requestAnimationFrame(() => {
-    toggle.hidden = md.scrollHeight <= body.clientHeight + 2;
+    const clamped = md.scrollHeight > body.clientHeight + 2;
+    toggle.hidden = !clamped;
+    body.classList.toggle("is-clamped", clamped);
   });
 
   return { body, toggle };

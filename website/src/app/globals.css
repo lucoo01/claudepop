@@ -1288,35 +1288,79 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 10px 11px 10px 15px;
+  padding: 10px 11px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  background: rgba(28, 27, 31, 0.9);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.055),
+      rgba(255, 255, 255, 0.018) 42%,
+      rgba(255, 255, 255, 0) 68%
+    ),
+    rgba(28, 27, 31, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 24px rgba(0, 0, 0, 0.25);
 }
 
-.fv-mini-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--accent);
+.fv-mini-card.is-action {
+  border-color: rgba(251, 113, 133, 0.22);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.055),
+      rgba(255, 255, 255, 0.018) 42%,
+      rgba(255, 255, 255, 0) 68%
+    ),
+    linear-gradient(90deg, rgba(251, 113, 133, 0.09), transparent 42%),
+    rgba(28, 27, 31, 0.92);
 }
 
-.fv-mini-card.is-action::before {
-  background: var(--action);
+.fv-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.fv-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+/* Mirrors the app's status chip: a tinted rounded square holding a glyph. */
+.fv-status-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(249, 115, 22, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.3);
+  color: #fdba74;
 }
 
-.fv-dot.is-action {
-  background: var(--action);
+.fv-status-icon svg {
+  width: 10px;
+  height: 10px;
+}
+
+.fv-status-icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.is-action .fv-status-icon {
+  background: rgba(251, 113, 133, 0.15);
+  box-shadow:
+    inset 0 0 0 1px rgba(251, 113, 133, 0.34),
+    0 0 0 3px rgba(251, 113, 133, 0.1);
+  color: #fda4af;
+}
+
+.fv-mini-card .fv-chip {
+  align-self: auto;
+  flex: none;
 }
 
 .fv-title {
@@ -1364,7 +1408,7 @@ svg {
 }
 
 .fv-actions i:first-child {
-  background: var(--action);
+  background: rgba(251, 113, 133, 0.85);
 }
 
 .fv-title {
@@ -1582,8 +1626,20 @@ svg {
   right: 8px;
   bottom: 8px;
   width: 42%;
-  padding: 7px 7px 7px 11px;
+  padding: 8px 9px;
   gap: 4px;
+  border-radius: 9px;
+}
+
+.fv-mini-card.is-corner .fv-status-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+}
+
+.fv-mini-card.is-corner .fv-status-icon svg {
+  width: 8px;
+  height: 8px;
 }
 
 .fv-update {

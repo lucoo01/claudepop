@@ -1,10 +1,11 @@
 /* Claudepop — card surfaces.
  *
  * Design constraints that come from the Rust side:
- *   · the window is exactly the painted area, so no transparent dead zones
+ *   · the window is exactly the painted area, so no transparent dead zones and
+ *     nothing may be painted outside the card: depth comes from inner strokes
+ *     and a top highlight, never from an outer shadow
  *   · cards in the corner stack have ZERO gap; separation is visual only
- *     (hairline divider + alternating tint), never a transparent strip that
- *     would swallow clicks
+ *     (an inset hairline), never a transparent strip that would swallow clicks
  *   · info cards self-dismiss; hovering pauses the timer
  */
 
@@ -12,12 +13,28 @@
   --bg: rgb(28 27 31 / var(--panel-opacity, 1));
   --bg-solid: #1c1b1f;
   --bg-hover: rgb(38 37 42 / var(--panel-opacity, 1));
-  --fg: #f4f4f5;
+  --fg: #f5f5f7;
   --fg-dim: #a8a8b3;
+  /* Body copy sits one step below the title so a card reads top-down. */
+  --fg-body: rgb(245 245 247 / 0.78);
   --divider: rgba(255, 255, 255, 0.09);
+  /* Inner outline, top highlight and sheen give the flat surface its depth. */
+  --stroke: rgba(255, 255, 255, 0.1);
+  --highlight: rgba(255, 255, 255, 0.08);
+  --sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.055),
+    rgb(255 255 255 / 0.018) 42%,
+    rgb(255 255 255 / 0) 68%
+  );
+  /* Strength of the urgency wash on the centred alert. */
+  --wash: 14%;
+  --btn-bg: rgb(255 255 255 / 0.1);
   --accent: #f97316;
+  --accent-soft: #fdba74;
   --accent-action: #fb7185;
-  --radius: 14px;
+  --accent-action-soft: #fda4af;
+  --radius: 16px;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.22);
   --font: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }
@@ -30,7 +47,21 @@
     --bg-hover: rgb(245 245 247 / var(--panel-opacity, 1));
     --fg: #18181b;
     --fg-dim: #6b6b76;
+    --fg-body: rgb(24 24 27 / 0.76);
     --divider: rgba(0, 0, 0, 0.08);
+    --stroke: rgba(0, 0, 0, 0.1);
+    --highlight: rgba(255, 255, 255, 0.8);
+    --sheen: linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.65),
+      rgb(255 255 255 / 0.2) 42%,
+      rgb(255 255 255 / 0) 68%
+    );
+    --wash: 9%;
+    --btn-bg: rgb(0 0 0 / 0.06);
+    /* The dark-theme tints are too faint on white; use the deeper steps. */
+    --accent-soft: #c2410c;
+    --accent-action-soft: #be123c;
     --shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
   }
 }
@@ -42,7 +73,20 @@
   --bg-hover: rgb(245 245 247 / var(--panel-opacity, 1));
   --fg: #18181b;
   --fg-dim: #6b6b76;
+  --fg-body: rgb(24 24 27 / 0.76);
   --divider: rgba(0, 0, 0, 0.08);
+  --stroke: rgba(0, 0, 0, 0.1);
+  --highlight: rgba(255, 255, 255, 0.8);
+  --sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.65),
+    rgb(255 255 255 / 0.2) 42%,
+    rgb(255 255 255 / 0) 68%
+  );
+  --wash: 9%;
+  --btn-bg: rgb(0 0 0 / 0.06);
+  --accent-soft: #c2410c;
+  --accent-action-soft: #be123c;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
@@ -57,7 +101,15 @@
     --bg-hover: Canvas;
     --fg: CanvasText;
     --fg-dim: CanvasText;
+    --fg-body: CanvasText;
     --divider: CanvasText;
+    --stroke: CanvasText;
+    --highlight: transparent;
+    --sheen: none;
+    --wash: 0%;
+    --btn-bg: Canvas;
+    --accent-soft: Highlight;
+    --accent-action-soft: Highlight;
     --shadow: none;
   }
 }
@@ -99,9 +151,13 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg);
+  background: var(--sheen), var(--bg);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  /* The window is exactly the painted area, so the outline lives inside it:
+   * a hairline stroke plus a highlight along the top edge. */
+  box-shadow:
+    inset 0 0 0 1px var(--stroke),
+    inset 0 1px 0 var(--highlight);
   overflow-y: auto;
   overflow-x: hidden;
   backdrop-filter: blur(24px) saturate(140%);
@@ -154,32 +210,52 @@ body {
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: auto auto auto auto;
-  gap: 3px 10px;
-  padding: 13px 14px 12px 17px;
-  /* Zero gap between cards: no click dead zones. */
-  border-bottom: 1px solid var(--divider);
+  gap: 4px 10px;
+  padding: 14px 14px 13px 16px;
+  /* Zero gap between cards: no click dead zones. The divider is a pseudo
+   * element so the hover tint (a background-colour) cannot wipe it. */
   transition: background-color 120ms ease;
+  animation: card-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Left urgency stripe: visible without adding layout boxes. */
-.card::before {
+/* Inset hairline between stacked cards. */
+.card::after {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--accent);
+  right: 14px;
+  bottom: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--divider);
 }
 
-.card[data-urgency="action"]::before {
-  background: var(--accent-action);
+.card:last-of-type::after,
+.card:has(+ .overflow)::after {
+  display: none;
 }
 
-.card:last-of-type {
-  border-bottom: none;
+/* A card that waits on the user carries a faint wash from its status chip. */
+.card[data-urgency="action"] {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-action) 9%, transparent),
+    transparent 42%
+  );
 }
 
 .card:hover {
-  background: var(--bg-hover);
+  background-color: var(--bg-hover);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .card:focus-visible {
@@ -192,7 +268,7 @@ body {
   grid-row: 1;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -205,17 +281,81 @@ body {
   cursor: grabbing !important;
 }
 
-/* Project pill + working directory: always visible so the project is clear. */
+/* Leading status chip: a check for completions, an exclamation mark for
+ * anything that waits on the user. The card's data-urgency picks the glyph. */
+.card-status {
+  display: grid;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.card-status svg {
+  width: 12px;
+  height: 12px;
+}
+
+.card-status path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.card-status .i-action {
+  display: none;
+}
+
+[data-urgency="action"] .card-status {
+  color: var(--accent-action-soft);
+  background: color-mix(in srgb, var(--accent-action) 15%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--accent-action) 32%, transparent);
+  /* A slow ring keeps drawing the eye without flashing. */
+  animation: status-pulse 2.8s ease-out infinite;
+}
+
+[data-urgency="action"] .card-status .i-info {
+  display: none;
+}
+
+[data-urgency="action"] .card-status .i-action {
+  display: initial;
+}
+
+@keyframes status-pulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--accent-action) 32%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--accent-action) 40%, transparent);
+  }
+  65%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--accent-action) 32%, transparent),
+      0 0 0 7px transparent;
+  }
+}
+
+/* Project pill + working directory: always visible so the project is clear.
+ * The pill uses the site's tinted-chip look rather than plain white text. */
 .card-project {
   flex: 0 0 auto;
   max-width: 55%;
-  padding: 1px 8px;
+  padding: 1.5px 8px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--fg);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-soft);
   font-size: calc(11px * var(--font-scale, 1));
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
@@ -223,8 +363,8 @@ body {
 }
 
 [data-urgency="action"] .card-project {
-  border-color: color-mix(in srgb, var(--accent-action) 40%, transparent);
-  background: color-mix(in srgb, var(--accent-action) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent-action) 26%, transparent);
+  background: color-mix(in srgb, var(--accent-action) 12%, transparent);
 }
 
 .card-path {
@@ -255,9 +395,10 @@ body {
   grid-column: 1 / -1;
   grid-row: 2;
   min-width: 0;
-  font-size: calc(13.5px * var(--font-scale, 1));
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 650;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
   color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
@@ -268,18 +409,35 @@ body {
   grid-column: 2;
   grid-row: 1;
   align-self: start;
-  width: 20px;
-  height: 20px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: var(--fg-dim);
-  font-size: calc(13px * var(--font-scale, 1));
-  line-height: 1;
   cursor: pointer;
   /* Visible enough to find without hovering, quiet enough not to dominate. */
-  opacity: 0.5;
-  transition: opacity 120ms ease, background-color 120ms ease;
+  opacity: 0.55;
+  transition:
+    opacity 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.card-close svg {
+  width: 10px;
+  height: 10px;
+}
+
+.card-close path,
+.alert-close path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
 }
 
 .card:hover .card-close,
@@ -297,8 +455,7 @@ body {
   grid-row: 3;
   font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.45;
-  color: var(--fg);
-  opacity: 0.92;
+  color: var(--fg-body);
   overflow: hidden;
   word-break: break-word;
   cursor: auto;
@@ -308,6 +465,17 @@ body {
 
 .card-body.collapsed {
   max-height: 4.4em;
+}
+
+/* A truncated preview dissolves at its last line instead of being cut
+ * mid-glyph. The mask sits on the clipping box, so it follows the max-height. */
+.card-body.collapsed.is-clamped {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 1.2em),
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
 }
 
 .card-body.expanded {
@@ -335,9 +503,22 @@ body {
   min-width: 0;
 }
 
+/* Nothing to show (no metadata, short body): drop the row instead of
+ * leaving an empty strip under the body. */
+.card-foot:not(:has(.card-sub)):not(:has(.card-toggle:not([hidden]))),
+.alert-foot:not(:has(.card-sub)):not(:has(.card-toggle:not([hidden]))) {
+  display: none;
+}
+
 .card-foot .card-sub {
   flex: 1;
   min-width: 0;
+}
+
+/* Keep the toggle at the right edge whether or not there is metadata. */
+.card-foot .card-toggle,
+.alert-foot .card-toggle {
+  margin-left: auto;
 }
 
 .card-toggle {
@@ -345,7 +526,7 @@ body {
   border: 0;
   padding: 2px 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-soft);
   font: inherit;
   font-size: calc(11px * var(--font-scale, 1));
   font-weight: 600;
@@ -460,20 +641,23 @@ body {
 }
 
 .btn {
-  border: 0;
-  border-radius: 8px;
-  padding: 6px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  padding: 7px 14px;
   font: inherit;
   font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   cursor: pointer;
-  background: var(--divider);
+  background: var(--btn-bg);
   color: var(--fg);
-  transition: filter 120ms ease, background-color 120ms ease;
+  box-shadow: inset 0 1px 0 var(--highlight);
+  transition:
+    filter 120ms ease,
+    background-color 120ms ease;
 }
 
 .btn:hover {
-  filter: brightness(1.25);
+  filter: brightness(1.22);
 }
 
 .btn.primary {
@@ -523,13 +707,33 @@ body {
 
 .alert {
   width: 100%;
-  background: var(--bg);
-  border-radius: 18px;
-  box-shadow: var(--shadow);
-  padding: 20px 20px 14px;
+  /* A soft wash of the urgency colour from the status chip's corner, over the
+   * same sheen the corner panel uses. */
+  background: var(--alert-wash, none), var(--sheen), var(--bg);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 1px var(--stroke),
+    inset 0 1px 0 var(--highlight),
+    var(--shadow);
+  padding: 22px 22px 18px;
   backdrop-filter: blur(28px) saturate(150%);
-  border: 1px solid var(--divider);
   animation: alert-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.alert[data-urgency="action"] {
+  --alert-wash: radial-gradient(
+    440px 190px at 0% 0%,
+    color-mix(in srgb, var(--accent-action) var(--wash), transparent),
+    transparent 72%
+  );
+}
+
+.alert[data-urgency="info"] {
+  --alert-wash: radial-gradient(
+    440px 190px at 0% 0%,
+    color-mix(in srgb, var(--accent) var(--wash), transparent),
+    transparent 72%
+  );
 }
 
 @keyframes alert-in {
@@ -543,24 +747,49 @@ body {
   }
 }
 
+.alert .card-head {
+  gap: 9px;
+}
+
+.alert .card-status {
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+}
+
+.alert .card-status svg {
+  width: 13px;
+  height: 13px;
+}
+
 .alert .card-title {
-  margin-top: 6px;
-  font-size: calc(15px * var(--font-scale, 1));
+  margin-top: 10px;
+  font-size: calc(16px * var(--font-scale, 1));
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 /* Always-visible close button on the centred alert. */
 .alert-close {
   flex: 0 0 auto;
+  display: grid;
   width: 24px;
   height: 24px;
+  padding: 0;
+  place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--fg-dim);
-  font-size: calc(14px * var(--font-scale, 1));
-  line-height: 1;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.alert-close svg {
+  width: 11px;
+  height: 11px;
 }
 
 .alert-close:hover {
@@ -573,9 +802,11 @@ body {
   outline-offset: -2px;
 }
 
+/* The body is the question being asked, so it stays closer to full strength. */
 .alert .card-body {
   font-size: calc(13px * var(--font-scale, 1));
-  margin-top: 6px;
+  color: color-mix(in srgb, var(--fg) 90%, transparent);
+  margin-top: 8px;
 }
 
 .alert .card-body.collapsed {
@@ -590,7 +821,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .alert-foot .card-sub {
@@ -599,8 +830,23 @@ body {
   margin-top: 0;
 }
 
+/* One footer row under a hairline: the hint on the left, buttons on the right. */
+.alert-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+
+.alert-actions-row .actions {
+  margin-top: 0;
+  margin-left: auto;
+}
+
 .alert-hint {
-  margin-top: 12px;
+  margin: 0;
   font-size: calc(11px * var(--font-scale, 1));
   color: var(--fg-dim);
 }
@@ -1097,7 +1343,9 @@ input[type="checkbox"] {
 
 @media (prefers-reduced-motion: reduce) {
   .stack,
-  .alert {
+  .card,
+  .alert,
+  .card-status {
     animation: none;
   }
   * {

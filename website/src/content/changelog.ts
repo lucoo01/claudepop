@@ -5,6 +5,20 @@ const REPO = "https://github.com/lucoo01/claudepop";
 export const releases: Record<Lang, ReleaseItem[]> = {
   zh: [
     {
+      version: "v0.5.1",
+      date: "2026-12-24",
+      title: "弹窗卡片全新改版",
+      body: "通知卡片重新设计了一遍：更干净、更有层次，也更容易一眼分辨哪条在等你。",
+      bullets: [
+        "状态图标取代左侧色条：完成是对勾，需要你处理是感叹号，并带一圈缓慢的呼吸光环。",
+        "表面加了内描边、顶部高光和微渐变；标题与正文分出层级，项目胶囊改用品牌色浅字。",
+        "被截断的正文最后一行渐隐，不再出现半个字被硬切；副标题与标题重复时不再显示。",
+        "居中告警卡：左上角紧急色晕染，提示与按钮并成一行。",
+      ],
+      href: `${REPO}/releases/tag/v0.5.1`,
+      compare: `${REPO}/compare/v0.5.0...v0.5.1`,
+    },
+    {
       version: "v0.5.0",
       date: "2026-12-23",
       title: "通知历史与项目规则",
@@ -170,6 +184,20 @@ export const releases: Record<Lang, ReleaseItem[]> = {
     },
   ],
   en: [
+    {
+      version: "v0.5.1",
+      date: "2026-12-24",
+      title: "A fresh look for the notification cards",
+      body: "The cards have been redesigned: cleaner, better layered, and easier to tell at a glance which one is waiting on you.",
+      bullets: [
+        "A status icon replaces the left colour stripe: a check for completions, an exclamation mark for anything waiting on you, with a slow breathing ring.",
+        "The surface gains an inner outline, a top highlight and a subtle gradient; titles and body copy are properly separated, and the project pill uses the brand tint.",
+        "Truncated bodies fade out on the last line instead of cutting a glyph in half; a subtitle identical to the title is no longer repeated.",
+        "The centred alert gets a soft urgency wash from the top-left corner and a single footer row with the hint and the buttons.",
+      ],
+      href: `${REPO}/releases/tag/v0.5.1`,
+      compare: `${REPO}/compare/v0.5.0...v0.5.1`,
+    },
     {
       version: "v0.5.0",
       date: "2026-12-23",

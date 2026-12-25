@@ -20,7 +20,7 @@ Claude finished? A card in the corner. Claude is blocked on you? An alert in the
 
 ## Why Claudepop
 
-Claude Code runs in a terminal, usually in the background while you work somewhere else. That creates a few familiar problems:
+Claude Code runs in a terminal, in IDE extensions such as the VS Code extension, or in the desktop app — usually in the background while you work somewhere else. That creates a few familiar problems:
 
 - **You lose contact when you switch away.** Claude finishes, or stops at a permission prompt, and nothing tells you.
 - **System toasts are not built for this.** They sit in a fixed corner, vanish after a few seconds, and flatten every event into one sentence.
@@ -28,6 +28,8 @@ Claude Code runs in a terminal, usually in the background while you work somewhe
 - **Everything is equally loud.** Completion spam drowns out the one notification that actually blocks you.
 
 Claudepop keeps a small daemon running, receives events from Claude Code hooks, and draws its own cards: quiet corner cards for completions, a centred alert that waits for you when Claude is blocked.
+
+It works wherever Claude Code runs: the hooks live in the user-level `~/.claude/settings.json`, which Claude Code reads in the terminal, IDE extensions such as VS Code, and the desktop app. Cloud sessions don't read local settings, so they don't apply.
 
 ## Features
 

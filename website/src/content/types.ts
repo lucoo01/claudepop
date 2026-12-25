@@ -41,7 +41,6 @@ export interface DemoCopy {
   pause: string;
   reset: string;
   dismiss: string;
-  focus: string;
   expand: string;
   collapse: string;
   project: string;

@@ -225,13 +225,6 @@ export function NotificationDemo({ dict }: { dict: DemoCopy }) {
                   className="cp-btn is-primary"
                   onClick={() => setDismissed(true)}
                 >
-                  {dict.focus}
-                </button>
-                <button
-                  type="button"
-                  className="cp-btn"
-                  onClick={() => setDismissed(true)}
-                >
                   {dict.dismiss}
                 </button>
               </div>

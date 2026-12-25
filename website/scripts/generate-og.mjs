@@ -57,9 +57,7 @@ const svg = `
     <text x="28" y="76" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#e6e4ea">3 files updated · 55 tests passed</text>
     <text x="28" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#a8a7b2">claudepop · just now</text>
     <rect x="28" y="132" width="92" height="22" rx="6" fill="#fb7185"/>
-    <text x="52" y="147" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">Focus</text>
-    <rect x="130" y="132" width="92" height="22" rx="6" fill="#ffffff" fill-opacity="0.08"/>
-    <text x="151" y="147" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#f5f3f0">Dismiss</text>
+    <text x="52" y="147" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">Dismiss</text>
   </g>
 </svg>
 `;

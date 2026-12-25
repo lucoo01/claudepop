@@ -4,7 +4,7 @@ export const en: Dictionary = {
   meta: {
     title: "Claudepop — a desktop notification panel for Claude Code",
     description:
-      "Move Claude Code notifications out of the terminal and onto your desktop: a quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
+      "Move Claude Code notifications onto your desktop — from the terminal, the VS Code extension, and the desktop app. A quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
     ogAlt: "Claudepop desktop notification panel",
   },
   nav: {
@@ -27,7 +27,7 @@ export const en: Dictionary = {
       { text: "needs you.", accent: true },
     ],
     subtitle:
-      "Claudepop moves Claude Code notifications out of the terminal and onto your desktop — a quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
+      "Whether Claude Code runs in a terminal, the VS Code extension or the desktop app, its notifications land on your desktop — a quiet glance when work is done, an unmissable card when it needs you. Position, timing, and do-not-disturb rules stay in your hands.",
     primaryCta: "Install in one line",
     secondaryCta: "View source on GitHub",
     meta: "v0.5.1 · Tested on Windows 11 & macOS · MIT · ~26 MB resident",
@@ -56,7 +56,6 @@ export const en: Dictionary = {
     pause: "Pause demo",
     reset: "Reset",
     dismiss: "Dismiss",
-    focus: "Focus",
     expand: "Expand",
     collapse: "Collapse",
     project: "claudepop",
@@ -86,17 +85,17 @@ export const en: Dictionary = {
     actionTitle: "Permission needed: run command",
     actionBody: "Claude wants to run git push --force. Allow?",
     actionSub: "Waiting for confirmation · claudepop · 12:05",
-    actionHint: "Click Focus to return to the terminal",
+    actionHint: "A reminder only — it never jumps or steals focus",
   },
   problem: {
     eyebrow: "Why not system toasts",
     title: "System notifications weren't designed for Claude Code.",
     subtitle:
-      "They ring in the corner for five seconds. What you actually need is to know which task is waiting for you.",
+      "Whether Claude runs in a terminal, VS Code or the desktop app, system toasts ring in the corner for five seconds. What you actually need is to know which task is waiting for you.",
     items: [
       {
         title: "You lose it when you switch away",
-        body: "You're in a browser, a chat window, or another project. Claude finishes — or gets stuck on a permission prompt — and you never know.",
+        body: "You're in a browser, a chat window, or another project — even another tab of VS Code. Claude finishes — or gets stuck on a permission prompt — and you never know.",
       },
       {
         title: "Five seconds and it's gone",
@@ -104,7 +103,7 @@ export const en: Dictionary = {
       },
       {
         title: "Too many sessions, no context",
-        body: "Several Claude Code windows open. Which one is waiting? Which one just finished?",
+        body: "Several Claude Code sessions open — one in the terminal, one in VS Code. Which one is waiting? Which one just finished?",
       },
       {
         title: "The blocking one gets lost",
@@ -142,7 +141,7 @@ export const en: Dictionary = {
       {
         label: "Permission events",
         system: "One line",
-        claudepop: "Centered card + Focus / Dismiss",
+        claudepop: "Centered card that stays until dismissed",
       },
       {
         label: "Multiple sessions",
@@ -189,7 +188,7 @@ export const en: Dictionary = {
       {
         kicker: "05 / Concurrency",
         title: "Many sessions, no cross-talk",
-        body: "Length-prefixed frames and cross-surface dedupe. Open as many Claude Code sessions as you like — you'll still know which one is waiting.",
+        body: "Length-prefixed frames and cross-surface dedupe. Open as many Claude Code sessions as you like — terminal, VS Code or both — you'll still know which one is waiting.",
         visual: "sessions",
       },
       {
@@ -290,7 +289,7 @@ export const en: Dictionary = {
         title: "System",
         rows: [
           { label: "Launch at login", hint: "On", on: true },
-          { label: "Version", hint: "v0.4.0", on: true },
+          { label: "Version", hint: "v0.5.1", on: true },
         ],
       },
     ],
@@ -343,7 +342,7 @@ export const en: Dictionary = {
     ],
     commandLabel: "Terminal",
     directLabel: "Only want the file?",
-    pin: "Pin a version: replace the final bash with bash -s -- --version v0.4.0.",
+    pin: "Pin a version: replace the final bash with bash -s -- --version v0.5.1.",
     direct: "Download claudepop-macos-universal.tar.gz",
     directNote: "This does not write hooks.",
     uninstall: [
@@ -363,6 +362,10 @@ export const en: Dictionary = {
       {
         q: "Do I need Node or Rust?",
         a: "No. The installer downloads a single executable, writes hooks, registers autostart, and starts the daemon.",
+      },
+      {
+        q: "Does it work with the Claude Code extension in VS Code?",
+        a: "Yes. Claudepop writes its hooks to the user-level ~/.claude/settings.json, which Claude Code reads across the terminal, IDE extensions such as VS Code, and the desktop app. Cloud sessions don't read local settings, so they're out.",
       },
       {
         q: "Does it support macOS or Linux?",

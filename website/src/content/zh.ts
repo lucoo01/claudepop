@@ -4,7 +4,7 @@ export const zh: Dictionary = {
   meta: {
     title: "Claudepop — Claude Code 桌面通知面板",
     description:
-      "把 Claude Code 的通知从终端搬到桌面：完成时角落一瞥，需要授权时居中拦下。位置、时长、勿扰规则全部可控。",
+      "把 Claude Code 的通知搬到桌面：终端、VS Code 等 IDE 插件、桌面应用都适用。完成时角落一瞥，需要授权时居中拦下。位置、时长、勿扰规则全部可控。",
     ogAlt: "Claudepop 桌面通知面板",
   },
   nav: {
@@ -27,7 +27,7 @@ export const zh: Dictionary = {
       { text: "你就在场。", accent: true },
     ],
     subtitle:
-      "把通知从终端搬到桌面。完成时角落里轻轻一瞥，需要授权时正中拦下——位置、时长、打扰规则，全由你决定。",
+      "无论 Claude Code 跑在终端、VS Code 插件还是桌面应用里，通知都会搬到桌面。完成时角落里轻轻一瞥，需要授权时正中拦下——位置、时长、打扰规则，全由你决定。",
     primaryCta: "一键安装",
     secondaryCta: "在 GitHub 看源码",
     meta: "v0.5.1 · Windows 11 与 macOS 已实测 · MIT · 常驻内存约 26 MB",
@@ -56,7 +56,6 @@ export const zh: Dictionary = {
     pause: "暂停演示",
     reset: "重置",
     dismiss: "忽略",
-    focus: "聚焦",
     expand: "展开",
     collapse: "收起",
     project: "claudepop",
@@ -86,17 +85,17 @@ export const zh: Dictionary = {
     actionTitle: "需要授权：运行命令",
     actionBody: "Claude 想运行 git push --force，是否允许？",
     actionSub: "等待确认 · claudepop · 12:05",
-    actionHint: "点击「聚焦」回到终端处理",
+    actionHint: "只做提醒：不跳转，也不抢焦点",
   },
   problem: {
     eyebrow: "为什么不用系统通知",
     title: "系统通知，不是为 Claude Code 设计的。",
     subtitle:
-      "它只会在右下角响五秒。而你真正需要的，是知道哪件事在等你。",
+      "不管 Claude 跑在终端、VS Code 还是桌面端，系统通知只会在右下角响五秒。而你真正需要的，是知道哪件事在等你。",
     items: [
       {
         title: "切走就失联",
-        body: "你在浏览器、聊天窗口或另一个项目里。Claude 跑完了，或者卡在权限确认上，你都不知道。",
+        body: "你在浏览器、聊天窗口或另一个项目里——哪怕 VS Code 就开着，切到别的标签页也一样。Claude 跑完了，或者卡在权限确认上，你都不知道。",
       },
       {
         title: "五秒就消失",
@@ -104,7 +103,7 @@ export const zh: Dictionary = {
       },
       {
         title: "多个会话分不清",
-        body: "同时开几个 Claude Code。哪一个是刚才在等的？哪一个只是跑完了？",
+        body: "同时开几个 Claude Code——终端里一个、VS Code 里一个。哪一个是刚才在等的？哪一个只是跑完了？",
       },
       {
         title: "该拦的没拦住",
@@ -142,7 +141,7 @@ export const zh: Dictionary = {
       {
         label: "授权事件",
         system: "一句话",
-        claudepop: "居中大卡片 + 聚焦 / 忽略",
+        claudepop: "居中大卡片，直到你忽略",
       },
       {
         label: "多会话",
@@ -189,7 +188,7 @@ export const zh: Dictionary = {
       {
         kicker: "05 / 并发",
         title: "多个会话，不再串台",
-        body: "长度前缀帧 + 跨 surface 去重。同时开几个 Claude Code，也知道是谁在等。",
+        body: "长度前缀帧 + 跨 surface 去重。终端、VS Code 里同时开几个 Claude Code 会话，也知道是谁在等。",
         visual: "sessions",
       },
       {
@@ -290,7 +289,7 @@ export const zh: Dictionary = {
         title: "系统",
         rows: [
           { label: "开机自启", hint: "开", on: true },
-          { label: "版本", hint: "v0.4.0", on: true },
+          { label: "版本", hint: "v0.5.1", on: true },
         ],
       },
     ],
@@ -337,7 +336,7 @@ export const zh: Dictionary = {
     ],
     commandLabel: "终端",
     directLabel: "只想下载安装包？",
-    pin: "指定版本：把命令末尾的 bash 换成 bash -s -- --version v0.4.0。",
+    pin: "指定版本：把命令末尾的 bash 换成 bash -s -- --version v0.5.1。",
     direct: "下载 claudepop-macos-universal.tar.gz",
     directNote: "不会自动写入 hooks。",
     uninstall: [
@@ -356,6 +355,10 @@ export const zh: Dictionary = {
       {
         q: "需要安装 Node 或 Rust 吗？",
         a: "不需要。安装脚本只下载一个可执行文件，写 hooks、注册自启、启动守护进程。",
+      },
+      {
+        q: "支持 VS Code 里的 Claude Code 插件吗？",
+        a: "支持。Claudepop 把 hooks 写到用户级 ~/.claude/settings.json；Claude Code 的终端、VS Code 等 IDE 插件和桌面应用都会读取同一份配置。云会话不读本地设置，不适用。",
       },
       {
         q: "支持 macOS / Linux 吗？",
